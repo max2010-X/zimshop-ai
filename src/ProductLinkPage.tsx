@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
-import { getProductFromLink } from "./lib/deepLink.js";
+import { getProductFromLink } from "./lib/deepLink";
 
 type ProductInfo = {
   id: string; name: string; description: string; price: string | number; currency: string;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { makeProductLink } from "./lib/deepLink.js";
+import { makeProductLink } from "./lib/deepLink";
 
 /** Adds sharing controls to the existing seller screen without changing its product/order handlers. */
 export function SellerShareEnhancer() {
@@ -17,22 +17,7 @@ export function SellerShareEnhancer() {
       }
       return response;
     };
-    const observer = new MutationObserver(() => {
-      document.querySelectorAll<HTMLElement>(".seller-listing-row").forEach((row) => {
-        if (row.querySelector("[data-share-product]")) return;
-        const title = row.querySelector(".seller-listing-copy strong")?.textContent?.trim();
-        const edit = row.querySelector<HTMLButtonElement>('button[aria-label^="Edit "]');
-        const productId = row.getAttribute("data-product-id") || edit?.getAttribute("data-product-id");
-        if (!productId) return;
-        const button = document.createElement("button");
-        button.type = "button"; button.dataset.shareProduct = "true"; button.className = "button button-secondary";
-        button.textContent = "Copy Share Link"; button.title = title ? `Copy share link for ${title}` : "Copy product share link";
-        button.addEventListener("click", () => void navigator.clipboard.writeText(makeProductLink({ id: productId }, { id: "" })).then(() => { button.textContent = "Copied"; setTimeout(() => { button.textContent = "Copy Share Link"; }, 1400); }));
-        row.append(button);
-      });
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => { observer.disconnect(); window.fetch = originalFetch; };
+    return () => { window.fetch = originalFetch; };
   }, []);
   if (!successLink) return null;
   const share = `Your product is live! Share this link: ${successLink}`;
