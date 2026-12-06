@@ -6,27 +6,16 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import DateTime, ForeignKey, String, func, select
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
-from .database import Base, get_session
-from .marketplace import _get_seller, router as marketplace_router
-from .models import MarketplaceBusiness, MarketplaceProduct
+from .database import get_session
+from .marketplace import _get_seller
+from .models import MarketplaceBusiness, MarketplaceProduct, ProductShareClick
 
 router = APIRouter(tags=["product-links"])
 VALID_SOURCES = {"tiktok", "facebook", "status", "whatsapp"}
 PUBLIC_BASE_URL = "https://www.zimshopai.co.zw"
-
-
-class ProductShareClick(Base):
-    __tablename__ = "product_share_clicks"
-
-    id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    product_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("marketplace_products.id", ondelete="CASCADE"), nullable=False, index=True)
-    seller_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("marketplace_businesses.id", ondelete="CASCADE"), nullable=False, index=True)
-    from_source: Mapped[str] = mapped_column(String(30), nullable=False, default="other")
-    created_at: Mapped[Any] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
 
 def compact_product_id(product_id: UUID | str) -> str:
@@ -94,7 +83,7 @@ def get_product_link(
         "seller_phone": seller.phone_number,
     }
     link_data = handle_deep_link_product(data, str(seller.id), source)
-    return {**data, "greeting": link_data["greeting"], "from_source": source,
+    return {**data, "share_link": make_product_share_link(product.id, source), "greeting": link_data["greeting"], "from_source": source,
             "ref": str(ref) if ref else str(seller.id)}
 
 
@@ -114,6 +103,3 @@ def seller_share_analytics(request: Request, session: Session = Depends(get_sess
              "from_source": source, "clicks": clicks}
             for product_id, source, clicks in rows]
 
-
-# Importing this module from models registers these links before main includes marketplace_router.
-marketplace_router.include_router(router)

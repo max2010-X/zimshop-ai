@@ -224,7 +224,7 @@ export default function MarketplaceWorkspace({
       setSellerPage("dashboard");
       onAuthenticated?.();
     } catch (error) {
-      setSellerPage("login");
+      setSellerPage((current) => current === "register" ? "register" : "login");
       setSellerError(error instanceof Error && !error.message.includes("401") ? error.message : "Sign in or create a free seller account to manage your listings.");
     } finally {
       setSellerBusy(false);

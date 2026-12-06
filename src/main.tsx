@@ -1,13 +1,20 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import ProductLinkPage from "./ProductLinkPage";
+import { getProductFromLink } from "./lib/deepLink";
 import { SellerShareEnhancer } from "./SellerShareEnhancer";
 import "./styles.css";
 
 function Root() {
-  const match = window.location.pathname.match(/^\/product\/([^/]+)\/?$/);
-  if (match) return <ProductLinkPage productId={decodeURIComponent(match[1])} />;
+  const link = getProductFromLink();
+  if (link.productId) {
+    const destination = new URL("/alba-express/", window.location.origin);
+    destination.searchParams.set("p", link.productId);
+    destination.searchParams.set("from", link.fromSource);
+    if (link.sellerId) destination.searchParams.set("ref", link.sellerId);
+    window.location.replace(destination.toString());
+    return null;
+  }
   return <><App /><SellerShareEnhancer /></>;
 }
 
@@ -22,6 +29,8 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root");
+if (!rootElement) throw new Error("Application root is missing.");
+ReactDOM.createRoot(rootElement).render(
   <React.StrictMode><Root /></React.StrictMode>,
 );

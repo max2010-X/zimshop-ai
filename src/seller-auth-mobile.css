@@ -1,34 +1,31 @@
-/* Seller sign-in and registration fit phone screens without desktop side-by-side columns. */
+/* Keep seller access usable in narrow workspace columns and on phones. */
+.seller-auth-layout > *,
+.seller-auth-form .marketplace-filter-grid > * { min-width: 0; }
+.seller-auth-form .seller-auth-switch { white-space: normal; text-align: center; }
+.seller-auth-form .seller-auth-switch svg,
+.seller-auth-form .seller-delivery-toggle input { flex-shrink: 0; }
 @media (max-width: 760px) {
   .seller-auth-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .seller-auth-intro {
-    padding: 18px 16px;
-    border-radius: 12px;
-  }
+  .seller-auth-intro { padding: 18px 16px; border-radius: 8px; }
   .seller-auth-intro h2 {
-    margin: 10px 0 8px;
-    font-size: clamp(22px, 7vw, 29px);
+    margin: 10px 0 8px; font-size: 26px; letter-spacing: 0; overflow-wrap: anywhere;
   }
   .seller-auth-intro > p { margin-bottom: 12px; }
   .seller-benefit { margin: 8px 0; }
-  .seller-auth-switch { margin-top: 12px; }
+  .seller-auth-switch { margin-top: 12px; overflow-wrap: anywhere; }
   .seller-form.seller-auth-form {
-    width: 100%;
-    min-width: 0;
-    padding: 16px;
-    border-radius: 12px;
+    order: -1; width: 100%; min-width: 0; box-sizing: border-box; padding: 16px; border-radius: 8px;
   }
-  .seller-auth-form input,
+  .seller-auth-form input:not([type="checkbox"]),
   .seller-auth-form select,
-  .seller-auth-form textarea {
-    width: 100%;
-    min-width: 0;
-    font-size: 16px;
-  }
+  .seller-auth-form textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: 16px; }
+  .seller-auth-form input[type="checkbox"] { width: 16px; min-width: 16px; height: 16px; }
   .seller-auth-form .marketplace-filter-grid { grid-template-columns: minmax(0, 1fr); }
-  .seller-auth-form .button { min-height: 44px; }
+  .seller-auth-form .button { min-height: 44px; white-space: normal; }
+  .seller-auth-form .seller-form-heading h3 { overflow-wrap: anywhere; }
+  .seller-auth-form .marketplace-notice { overflow-wrap: anywhere; }
 }
