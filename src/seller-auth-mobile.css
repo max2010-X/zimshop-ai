@@ -1,0 +1,34 @@
+/* Seller sign-in and registration fit phone screens without desktop side-by-side columns. */
+@media (max-width: 760px) {
+  .seller-auth-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .seller-auth-intro {
+    padding: 18px 16px;
+    border-radius: 12px;
+  }
+  .seller-auth-intro h2 {
+    margin: 10px 0 8px;
+    font-size: clamp(22px, 7vw, 29px);
+  }
+  .seller-auth-intro > p { margin-bottom: 12px; }
+  .seller-benefit { margin: 8px 0; }
+  .seller-auth-switch { margin-top: 12px; }
+  .seller-form.seller-auth-form {
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
+    border-radius: 12px;
+  }
+  .seller-auth-form input,
+  .seller-auth-form select,
+  .seller-auth-form textarea {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .seller-auth-form .marketplace-filter-grid { grid-template-columns: minmax(0, 1fr); }
+  .seller-auth-form .button { min-height: 44px; }
+}
