@@ -1,7 +1,15 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import ProductLinkPage from "./ProductLinkPage";
+import { SellerShareEnhancer } from "./SellerShareEnhancer";
 import "./styles.css";
+
+function Root() {
+  const match = window.location.pathname.match(/^\/product\/([^/]+)\/?$/);
+  if (match) return <ProductLinkPage productId={decodeURIComponent(match[1])} />;
+  return <><App /><SellerShareEnhancer /></>;
+}
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -15,7 +23,5 @@ if ("serviceWorker" in navigator) {
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
+  <React.StrictMode><Root /></React.StrictMode>,
 );

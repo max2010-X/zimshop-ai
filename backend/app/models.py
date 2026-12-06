@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
@@ -11,7 +12,6 @@ from .database import Base
 
 class Followup(Base):
     __tablename__ = "followups"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     customer: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -26,7 +26,6 @@ class Followup(Base):
 
 class BotWorkflow(Base):
     __tablename__ = "bot_workflows"
-
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     business_name: Mapped[str] = mapped_column(String(200), nullable=False, default="ZimShop")
@@ -42,7 +41,6 @@ class BotWorkflow(Base):
 
 class BotContact(Base):
     __tablename__ = "bot_contacts"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     phone_number: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -57,7 +55,6 @@ class BotContact(Base):
 
 class BotConversation(Base):
     __tablename__ = "bot_conversations"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bot_contacts.id"), nullable=False)
     direction: Mapped[str] = mapped_column(String(10), nullable=False)
@@ -71,7 +68,6 @@ class BotConversation(Base):
 
 class User(Base):
     __tablename__ = "users"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
     business_name: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -83,7 +79,6 @@ class User(Base):
 
 class Subscription(Base):
     __tablename__ = "subscriptions"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
     phone_number: Mapped[str | None] = mapped_column(String(20))
@@ -100,7 +95,6 @@ class Subscription(Base):
 
 class SubscriptionPayment(Base):
     __tablename__ = "subscription_payments"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     subscription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("subscriptions.id", ondelete="CASCADE"), nullable=False, index=True)
     reference: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
@@ -116,14 +110,12 @@ class SubscriptionPayment(Base):
 
 class SubscriptionSetting(Base):
     __tablename__ = "subscription_settings"
-
     key: Mapped[str] = mapped_column(String(50), primary_key=True)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
 class AuthSession(Base):
     __tablename__ = "auth_sessions"
-
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
@@ -132,7 +124,6 @@ class AuthSession(Base):
 
 class BotCampaign(Base):
     __tablename__ = "bot_campaigns"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     category: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -147,7 +138,6 @@ class BotCampaign(Base):
 class BotCampaignTarget(Base):
     __tablename__ = "bot_campaign_targets"
     __table_args__ = (UniqueConstraint("campaign_id", "contact_id", name="uq_bot_campaign_contact"),)
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     campaign_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bot_campaigns.id", ondelete="CASCADE"), nullable=False)
     contact_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bot_contacts.id"), nullable=False)
@@ -160,7 +150,6 @@ class BotCampaignTarget(Base):
 
 class BotProduct(Base):
     __tablename__ = "bot_products"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -175,7 +164,6 @@ class BotProduct(Base):
 
 class StoredProductImage(Base):
     __tablename__ = "stored_product_images"
-
     filename: Mapped[str] = mapped_column(String(40), primary_key=True)
     content_type: Mapped[str] = mapped_column(String(30), nullable=False)
     contents: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
@@ -184,7 +172,6 @@ class StoredProductImage(Base):
 
 class MarketplaceSearchQuery(Base):
     __tablename__ = "marketplace_search_queries"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     query: Mapped[str] = mapped_column(String(120), nullable=False)
     result_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -193,7 +180,6 @@ class MarketplaceSearchQuery(Base):
 
 class MarketplaceBusiness(Base):
     __tablename__ = "marketplace_businesses"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
     business_name: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -211,7 +197,6 @@ class MarketplaceBusiness(Base):
 
 class MarketplaceProduct(Base):
     __tablename__ = "marketplace_products"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     business_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("marketplace_businesses.id", ondelete="CASCADE"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -227,9 +212,17 @@ class MarketplaceProduct(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class ProductShareClick(Base):
+    __tablename__ = "product_share_clicks"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("marketplace_products.id", ondelete="CASCADE"), nullable=False, index=True)
+    seller_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("marketplace_businesses.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_source: Mapped[str] = mapped_column(String(30), nullable=False, default="other")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
 class BotLearnedPhrase(Base):
     __tablename__ = "bot_learned_phrases"
-
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     phrase: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     category: Mapped[str] = mapped_column(String(50), nullable=False, default="General")
@@ -240,7 +233,6 @@ class BotLearnedPhrase(Base):
 
 class BotBusinessProfile(Base):
     __tablename__ = "bot_business_profiles"
-
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     business_hours: Mapped[str] = mapped_column(Text, nullable=False, default="")
     location: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -250,3 +242,7 @@ class BotBusinessProfile(Base):
     support_contact: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     query_retention_days: Mapped[int | None] = mapped_column(Integer, nullable=True, default=90)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+# Importing this module registers the product-link endpoints on marketplace's router before main.py includes it.
+from . import product_link as _product_link  # noqa: E402,F401
