@@ -1,4 +1,4 @@
-import { apiBase } from "./api";
+import { apiBase } from "../api";
 
 export type ProductLinkSource = "tiktok" | "facebook" | "status" | "whatsapp";
 export type ShareProduct = { id: string };
