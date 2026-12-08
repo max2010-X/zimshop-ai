@@ -29,3 +29,27 @@
   .seller-auth-form .seller-form-heading h3 { overflow-wrap: anywhere; }
   .seller-auth-form .marketplace-notice { overflow-wrap: anywhere; }
 }
+
+/* Country-code + number pairs stay on one row and remain readable on phones. */
+.seller-phone-fields {
+  display: grid;
+  grid-template-columns: minmax(150px, 176px) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+.seller-phone-fields select,
+.seller-phone-fields input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.seller-field-hint {
+  margin: 6px 0 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #5c6b60;
+}
+@media (max-width: 760px) {
+  .seller-phone-fields { grid-template-columns: minmax(0, 108px) minmax(0, 1fr); gap: 6px; }
+  .seller-phone-fields select { font-size: 16px; }
+}

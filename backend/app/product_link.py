@@ -81,6 +81,8 @@ def get_product_link(
         "image_url": product.image_url, "in_stock": product.in_stock,
         "seller_id": str(seller.id), "seller_name": seller.business_name,
         "seller_phone": seller.phone_number,
+        "location": seller.location,
+        "delivery_info": seller.delivery_areas if seller.delivery_available else "",
     }
     link_data = handle_deep_link_product(data, str(seller.id), source)
     return {**data, "share_link": make_product_share_link(product.id, source), "greeting": link_data["greeting"], "from_source": source,

@@ -1,3 +1,6 @@
+/* Shared product links: /alba-express/?p=<id>&from=<source>&ref=<seller>
+   The product is handed to the Alba Express page so it can open the full product card
+   (with Add to cart). Pages without that listener keep the standalone panel below. */
 (() => {
   "use strict";
   const params = new URLSearchParams(window.location.search);
@@ -8,9 +11,10 @@
     ? ""
     : "https://zimshop-ai.onrender.com";
   const source = params.get("from") || "direct";
-  const query = new URLSearchParams({ from: source });
   const ref = params.get("ref");
+  const query = new URLSearchParams({ from: source });
   if (ref) query.set("ref", ref);
+
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
   }[character]));
@@ -32,6 +36,7 @@
     @media(max-width:560px){.share-product-body{grid-template-columns:1fr;padding:14px}.share-product-image{max-height:230px}.share-product-head{padding:14px}.share-product-chat{margin-inline:14px}.share-product-actions{padding-inline:14px}.share-product-actions>*{flex:1 1 42%}}
   `;
   document.head.append(style);
+
   const overlay = document.createElement("div");
   overlay.className = "share-product-overlay";
   overlay.setAttribute("role", "dialog");
@@ -39,12 +44,19 @@
   overlay.setAttribute("aria-label", "Shared product");
   overlay.innerHTML = `<section class="share-product-panel"><header class="share-product-head"><strong>Alba Express · Shared product</strong><button class="share-product-close" type="button" aria-label="Close">×</button></header><div class="share-product-body">Loading product…</div></section>`;
   document.body.append(overlay);
-  const close = () => {
-    overlay.remove(); style.remove();
+
+  const cleanUrl = () => {
     params.delete("p"); params.delete("product"); params.delete("ref"); params.delete("from");
     history.replaceState(null, "", `${location.pathname}${params.size ? `?${params}` : ""}${location.hash}`);
   };
-  overlay.querySelector(".share-product-close").addEventListener("click", close);
+  const close = () => {
+    overlay.remove(); style.remove(); cleanUrl();
+  };
+  const wireClose = () => {
+    const button = overlay.querySelector(".share-product-close");
+    if (button) button.addEventListener("click", close);
+  };
+  wireClose();
   overlay.addEventListener("click", (event) => { if (event.target === overlay) close(); });
   document.addEventListener("keydown", function onEscape(event) {
     if (event.key === "Escape" && overlay.isConnected) { close(); document.removeEventListener("keydown", onEscape); }
@@ -57,27 +69,36 @@
       return body;
     })
     .then((product) => {
-      const phone = String(product.seller_phone || "").replace(/\D/g, "");
-      const message = `Hi ${product.seller_name}, I came from ${source} for ${product.name} (${product.currency} ${product.price}). I would like to order. Ref: ${ref || product.seller_id}`;
-      const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : "";
-      const image = product.image_url ? (product.image_url.startsWith("/") ? `${apiBase}${product.image_url}` : product.image_url) : "";
-      overlay.querySelector(".share-product-panel").innerHTML = `
-        <header class="share-product-head"><strong>Alba Express · Product</strong><button class="share-product-close" type="button" aria-label="Close">×</button></header>
-        <article class="share-product-body">${image ? `<img class="share-product-image" src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}">` : `<div class="share-product-image"></div>`}
-          <div><h1>${escapeHtml(product.name)}</h1><div class="share-product-price">${escapeHtml(product.currency)} ${Number(product.price).toFixed(2)}</div><p class="share-product-seller">Sold by ${escapeHtml(product.seller_name)}</p><p>${escapeHtml(product.description || "Ask the seller for product details.")}</p><small class="share-product-note">${product.in_stock ? "Seller reports in stock" : "Please confirm availability"}. Product details are provided by the seller.</small></div>
-        </article>
-        <div class="share-product-chat">${escapeHtml(product.greeting)}</div>
-        <div class="share-product-actions"><a class="primary" ${!product.in_stock || !wa ? "aria-disabled=\"true\"" : `href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer"`}>Order Now</a><a ${wa ? `href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer"` : "aria-disabled=\"true\""}>Ask seller</a><button type="button" class="share-product-see">See details</button><button type="button" class="share-product-copy">Copy product link</button></div>`;
-      overlay.querySelector(".share-product-close").addEventListener("click", close);
-      overlay.querySelector(".share-product-see").addEventListener("click", () => overlay.querySelector(".share-product-body").scrollIntoView({ behavior: "smooth" }));
-      overlay.querySelector(".share-product-copy").addEventListener("click", async (event) => {
-        const shortUrl = `${location.origin}${location.pathname}?p=${encodeURIComponent(productId)}&from=${encodeURIComponent(source)}`;
-        try { await navigator.clipboard.writeText(shortUrl); event.currentTarget.textContent = "Copied"; }
-        catch { window.prompt("Copy product link", shortUrl); }
-      });
+      // The marketplace page opens the full product card (with Add to cart) when it can.
+      const handled = !window.dispatchEvent(new CustomEvent("alba:shared-product", {
+        detail: product, cancelable: true, bubbles: true,
+      }));
+      if (handled) { close(); return; }
+      showStandalone(product);
     })
     .catch((error) => {
       const body = overlay.querySelector(".share-product-body");
       body.innerHTML = `<div style="grid-column:1/-1;padding:20px;color:#a33f33" role="alert">${escapeHtml(error.message)}<p><a href="/alba-express/">Browse Alba Express</a></p></div>`;
+      wireClose();
     });
+
+  function showStandalone(product) {
+    const phone = String(product.seller_phone || "").replace(/\D/g, "");
+    const message = `Hi ${product.seller_name}, I came from ${source} for ${product.name} (${product.currency} ${product.price}). I would like to order. Ref: ${ref || product.seller_id}`;
+    const wa = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : "";
+    const image = product.image_url ? (product.image_url.startsWith("/") ? `${apiBase}${product.image_url}` : product.image_url) : "";
+    overlay.querySelector(".share-product-panel").innerHTML = `
+      <header class="share-product-head"><strong>Alba Express · Product</strong><button class="share-product-close" type="button" aria-label="Close">×</button></header>
+      <article class="share-product-body">${image ? `<img class="share-product-image" src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}">` : `<div class="share-product-image"></div>`}
+        <div><h1>${escapeHtml(product.name)}</h1><div class="share-product-price">${escapeHtml(product.currency)} ${Number(product.price).toFixed(2)}</div><p class="share-product-seller">Sold by ${escapeHtml(product.seller_name)}</p><p>${escapeHtml(product.description || "Ask the seller for product details.")}</p><small class="share-product-note">${product.in_stock ? "Seller reports in stock" : "Please confirm availability"}. Product details are provided by the seller.</small></div>
+      </article>
+      <div class="share-product-chat">${escapeHtml(product.greeting || "")}</div>
+      <div class="share-product-actions"><a class="primary" ${!product.in_stock || !wa ? "aria-disabled=\"true\"" : `href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer"`}>Order Now</a><a ${wa ? `href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer"` : "aria-disabled=\"true\""}>Ask seller</a><a href="/alba-express/">Browse Alba Express</a><button type="button" class="share-product-copy">Copy product link</button></div>`;
+    wireClose();
+    overlay.querySelector(".share-product-copy").addEventListener("click", async (event) => {
+      const shortUrl = `${location.origin}${location.pathname}?p=${encodeURIComponent(productId)}&from=${encodeURIComponent(source)}`;
+      try { await navigator.clipboard.writeText(shortUrl); event.currentTarget.textContent = "Copied"; }
+      catch { window.prompt("Copy product link", shortUrl); }
+    });
+  }
 })();

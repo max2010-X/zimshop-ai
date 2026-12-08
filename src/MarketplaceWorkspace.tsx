@@ -68,6 +68,38 @@ type MarketplaceWorkspaceProps = {
 
 const locations = ["Harare", "Bulawayo", "Chitungwiza", "Mutare", "Gweru", "Kwekwe", "Masvingo", "Marondera", "Chinhoyi", "Victoria Falls", "Bindura"];
 const emptyBusiness: Business = { id: "", business_name: "", phone_number: "", location: "", physical_address: "", legal_status: "individual", registration_details: "", delivery_available: false, delivery_areas: "" };
+
+const phoneCountryCodes = [
+  { code: "+263", label: "ZW +263" },
+  { code: "+27", label: "ZA +27" },
+  { code: "+267", label: "BW +267" },
+  { code: "+260", label: "ZM +260" },
+  { code: "+265", label: "MW +265" },
+  { code: "+258", label: "MZ +258" },
+  { code: "+44", label: "UK +44" },
+  { code: "+1", label: "US +1" },
+  { code: "", label: "Other" },
+];
+
+const DEFAULT_PHONE_COUNTRY_CODE = "+263";
+
+/* Splits a stored number into the country code shown in the select and the local part. */
+function splitCustomerPhone(value: string) {
+  const digits = value.replace(/[^\d+]/g, "");
+  if (!digits) return { countryCode: DEFAULT_PHONE_COUNTRY_CODE, nationalNumber: "" };
+  const known = phoneCountryCodes.find((item) => item.code && digits.startsWith(item.code));
+  if (known) return { countryCode: known.code, nationalNumber: digits.slice(known.code.length).replace(/^0+/, "") };
+  const plus = digits.match(/^\+\d{1,3}/);
+  if (plus) return { countryCode: plus[0], nationalNumber: digits.slice(plus[0].length) };
+  const local = digits.replace(/^0+/, "");
+  if (local.length > 9 && local.startsWith("263")) return { countryCode: DEFAULT_PHONE_COUNTRY_CODE, nationalNumber: local.slice(3) };
+  return { countryCode: DEFAULT_PHONE_COUNTRY_CODE, nationalNumber: local };
+}
+
+function formatCustomerPhone(countryCode: string, nationalNumber: string) {
+  if (!countryCode) return nationalNumber.trim();
+  return `${countryCode}${nationalNumber.replace(/[^\d]/g, "")}`;
+}
 const emptyProduct = { name: "", description: "", price: "", currency: "USD" as "USD" | "ZWG", condition: "new" as SellerProduct["condition"], image_url: "", in_stock: true };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -194,6 +226,7 @@ export default function MarketplaceWorkspace({
   const [products, setProducts] = useState<SellerProduct[]>([]);
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const [authDraft, setAuthDraft] = useState({ email: "", password: "", business_name: "", phone_number: "", location: "Harare", physical_address: "", legal_status: "individual", registration_details: "", terms_accepted: false, delivery_available: false, delivery_areas: "" });
+  const [phoneCountryCode, setPhoneCountryCode] = useState(DEFAULT_PHONE_COUNTRY_CODE);
   const [productDraft, setProductDraft] = useState(emptyProduct);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productBusy, setProductBusy] = useState(false);
@@ -209,10 +242,12 @@ export default function MarketplaceWorkspace({
         request<SellerProduct[]>("/api/v1/marketplace/seller/products"),
       ]);
       setBusiness(account);
+      const phone = splitCustomerPhone(account.phone_number);
+      setPhoneCountryCode(phone.countryCode);
       setAuthDraft((current) => ({
         ...current,
         business_name: account.business_name,
-        phone_number: account.phone_number,
+        phone_number: phone.nationalNumber,
         location: account.location,
         physical_address: account.physical_address,
         legal_status: account.legal_status,
@@ -297,7 +332,7 @@ export default function MarketplaceWorkspace({
       const register = sellerPage === "register";
       await request<Business>(`/api/v1/marketplace/seller/${register ? "register" : "login"}`, {
         method: "POST",
-        body: JSON.stringify(register ? authDraft : { email: authDraft.email, password: authDraft.password }),
+        body: JSON.stringify(register ? { ...authDraft, phone_number: formatCustomerPhone(phoneCountryCode, authDraft.phone_number) } : { email: authDraft.email, password: authDraft.password }),
       });
       await loadSeller();
     } catch (error) {
@@ -316,7 +351,7 @@ export default function MarketplaceWorkspace({
         method: "PUT",
         body: JSON.stringify({
           business_name: authDraft.business_name,
-          phone_number: authDraft.phone_number,
+          phone_number: formatCustomerPhone(phoneCountryCode, authDraft.phone_number),
           location: authDraft.location,
           physical_address: authDraft.physical_address,
           legal_status: authDraft.legal_status,
@@ -669,7 +704,12 @@ export default function MarketplaceWorkspace({
             <form className="seller-form" onSubmit={saveBusiness}>
               <div className="seller-form-heading"><Store size={17} /><h3>Business details</h3></div>
               <label className="field-label" htmlFor="seller-business-name">BUSINESS NAME</label><input id="seller-business-name" className="text-input" value={authDraft.business_name} onChange={(event) => setAuthDraft((current) => ({ ...current, business_name: event.target.value }))} required maxLength={200} />
-              <label className="field-label" htmlFor="seller-phone">CUSTOMER CONTACT</label><input id="seller-phone" className="text-input" type="tel" value={authDraft.phone_number} onChange={(event) => setAuthDraft((current) => ({ ...current, phone_number: event.target.value }))} required maxLength={40} />
+              <label className="field-label" htmlFor="seller-phone">CUSTOMER CONTACT</label>
+              <div className="seller-phone-fields">
+                <select className="text-input" aria-label="Customer contact country code" value={phoneCountryCode} onChange={(event) => setPhoneCountryCode(event.target.value)}>{phoneCountryCodes.map((item) => <option value={item.code} key={item.code || "other"}>{item.label}</option>)}</select>
+                <input id="seller-phone" className="text-input" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="77 123 4567" value={authDraft.phone_number} onChange={(event) => setAuthDraft((current) => ({ ...current, phone_number: event.target.value }))} required maxLength={40} />
+              </div>
+              <p className="seller-field-hint">The country code is included so customers can reach this number on WhatsApp.</p>
               <label className="field-label" htmlFor="seller-location">SHOP LOCATION</label><input id="seller-location" className="text-input" list="seller-locations" value={authDraft.location} onChange={(event) => setAuthDraft((current) => ({ ...current, location: event.target.value }))} required maxLength={120} /><datalist id="seller-locations">{locations.map((item) => <option value={item} key={item} />)}</datalist>
               <label className="field-label" htmlFor="seller-physical-address">PHYSICAL BUSINESS ADDRESS</label><textarea id="seller-physical-address" className="node-body-input" value={authDraft.physical_address} onChange={(event) => setAuthDraft((current) => ({ ...current, physical_address: event.target.value }))} required minLength={5} maxLength={500} placeholder="Street address and suburb (not shown in public listings)" />
               <label className="field-label" htmlFor="seller-legal-status">LEGAL STATUS</label><select id="seller-legal-status" className="text-input" value={authDraft.legal_status} onChange={(event) => setAuthDraft((current) => ({ ...current, legal_status: event.target.value }))}><option value="individual">Individual</option><option value="sole_proprietor">Sole proprietor</option><option value="partnership">Partnership</option><option value="company">Company</option><option value="other">Other</option></select>
@@ -702,7 +742,12 @@ export default function MarketplaceWorkspace({
             {sellerError && <div className="marketplace-notice" role="status"><CircleAlert size={16} />{sellerError}</div>}
             {sellerPage === "register" && <>
               <label className="field-label" htmlFor="register-business">BUSINESS NAME</label><input id="register-business" className="text-input" value={authDraft.business_name} onChange={(event) => setAuthDraft((current) => ({ ...current, business_name: event.target.value }))} required minLength={2} maxLength={200} />
-              <label className="field-label" htmlFor="register-phone">CONTACT PHONE</label><input id="register-phone" className="text-input" type="tel" value={authDraft.phone_number} onChange={(event) => setAuthDraft((current) => ({ ...current, phone_number: event.target.value }))} required maxLength={40} />
+              <label className="field-label" htmlFor="register-phone">CONTACT PHONE</label>
+              <div className="seller-phone-fields">
+                <select className="text-input" aria-label="Contact phone country code" value={phoneCountryCode} onChange={(event) => setPhoneCountryCode(event.target.value)}>{phoneCountryCodes.map((item) => <option value={item.code} key={item.code || "other"}>{item.label}</option>)}</select>
+                <input id="register-phone" className="text-input" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="77 123 4567" value={authDraft.phone_number} onChange={(event) => setAuthDraft((current) => ({ ...current, phone_number: event.target.value }))} required maxLength={40} />
+              </div>
+              <p className="seller-field-hint">The country code is included so customers can reach this number on WhatsApp.</p>
               <label className="field-label" htmlFor="register-location">SHOP LOCATION</label><input id="register-location" className="text-input" list="register-locations" value={authDraft.location} onChange={(event) => setAuthDraft((current) => ({ ...current, location: event.target.value }))} required maxLength={120} /><datalist id="register-locations">{locations.map((item) => <option value={item} key={item} />)}</datalist>
               <label className="field-label" htmlFor="register-address">PHYSICAL BUSINESS ADDRESS</label><textarea id="register-address" className="node-body-input" value={authDraft.physical_address} onChange={(event) => setAuthDraft((current) => ({ ...current, physical_address: event.target.value }))} required minLength={5} maxLength={500} placeholder="Street address and suburb (not shown in public listings)" />
               <label className="field-label" htmlFor="register-legal-status">LEGAL STATUS</label><select id="register-legal-status" className="text-input" value={authDraft.legal_status} onChange={(event) => setAuthDraft((current) => ({ ...current, legal_status: event.target.value }))}><option value="individual">Individual</option><option value="sole_proprietor">Sole proprietor</option><option value="partnership">Partnership</option><option value="company">Company</option><option value="other">Other</option></select>

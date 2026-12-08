@@ -7,6 +7,20 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+def normalise_marketplace_phone(value: str) -> str:
+    """Store customer numbers in international form so WhatsApp can use them."""
+    phone = re.sub(r"[\s()-]", "", value or "")
+    if phone.startswith("00"):
+        phone = "+" + phone[2:]
+    elif phone.startswith("0"):
+        phone = "+263" + phone[1:]
+    elif not phone.startswith("+"):
+        phone = ("+263" + phone) if len(phone) <= 9 else ("+" + phone)
+    if not re.fullmatch(r"\+[1-9][0-9]{6,14}", phone):
+        raise ValueError("Enter a valid phone number with its country code, such as +263771234567.")
+    return phone
+
+
 class AnalyzeRequest(BaseModel):
     customer: str = Field(default="", max_length=200)
     message: str = Field(min_length=1, max_length=10000)
@@ -231,6 +245,12 @@ class MarketplaceSellerRegister(BaseModel):
     password: str = Field(min_length=10, max_length=128)
     business_name: str = Field(min_length=2, max_length=200)
     phone_number: str = Field(min_length=7, max_length=40, pattern=r"^\+?[0-9][0-9 ()-]{6,38}$")
+
+    @field_validator("phone_number")
+    @classmethod
+    def validate_customer_phone(cls, value: str) -> str:
+        return normalise_marketplace_phone(value)
+
     location: str = Field(min_length=2, max_length=120)
     physical_address: str = Field(min_length=5, max_length=500)
     legal_status: Literal["individual", "sole_proprietor", "partnership", "company", "other"]
@@ -248,6 +268,12 @@ class MarketplaceSellerLogin(BaseModel):
 class MarketplaceBusinessUpdate(BaseModel):
     business_name: str = Field(min_length=2, max_length=200)
     phone_number: str = Field(min_length=7, max_length=40, pattern=r"^\+?[0-9][0-9 ()-]{6,38}$")
+
+    @field_validator("phone_number")
+    @classmethod
+    def validate_customer_phone(cls, value: str) -> str:
+        return normalise_marketplace_phone(value)
+
     location: str = Field(min_length=2, max_length=120)
     physical_address: str = Field(min_length=5, max_length=500)
     legal_status: Literal["individual", "sole_proprietor", "partnership", "company", "other"]
