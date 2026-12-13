@@ -18,12 +18,42 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .database import get_session
-from .models import ShopOrder, ShopProduct, ShopProfile
+from .models import ShopOrder, ShopOrderEvent, ShopProduct, ShopProfile
+from .phone import whatsapp_url
 
 router = APIRouter(prefix="/api", tags=["workspace"])
 SITE_URL = "https://www.zimshopai.co.zw"
 PRODUCT_STATUSES = {"live", "draft"}
-ORDER_STATUSES = {"new", "preparing", "delivering", "delivered", "cancelled"}
+
+# An enquiry only becomes an order when the merchant confirms it.
+ENQUIRY_STATUSES = (
+    "enquiry_sent",
+    "awaiting_merchant",
+    "confirmed",
+    "preparing",
+    "ready",
+    "completed",
+    "cancelled",
+)
+ORDER_STATUSES = set(ENQUIRY_STATUSES)
+LEGACY_STATUSES = {"new": "enquiry_sent", "delivering": "ready", "delivered": "completed"}
+
+# Who may move an enquiry to which status. A merchant never confirms for the buyer
+# just because the buyer opened WhatsApp, and a buyer never confirms a booking.
+MERCHANT_MOVES = {
+    "enquiry_sent": {"awaiting_merchant", "confirmed", "cancelled"},
+    "awaiting_merchant": {"confirmed", "cancelled"},
+    "confirmed": {"preparing", "cancelled"},
+    "preparing": {"ready", "cancelled"},
+    "ready": {"completed", "cancelled"},
+    "completed": set(),
+    "cancelled": set(),
+}
+BUYER_MOVES = {
+    "enquiry_sent": {"awaiting_merchant", "cancelled"},
+    "awaiting_merchant": {"cancelled"},
+    "ready": {"completed"},
+}
 
 
 class ShopPayload(BaseModel):
@@ -72,7 +102,8 @@ class OrderPayload(BaseModel):
     product_image: str | None = Field(default=None, max_length=1000)
     price: float = Field(default=0, ge=0)
     quantity: int = Field(default=1, ge=1, le=999)
-    payment: str = Field(default="EcoCash", max_length=20)
+    variant: str = Field(default="", max_length=60)
+    payment: str = Field(default="WhatsApp", max_length=20)
     buyer_name: str = Field(default="", max_length=120)
     buyer_phone: str = Field(default="", max_length=40)
     buyer_town: str = Field(default="", max_length=120)
@@ -82,8 +113,9 @@ class OrderPayload(BaseModel):
 
 
 class StatusPayload(BaseModel):
-    status: str = Field(max_length=20)
+    status: str = Field(max_length=30)
     rating: int | None = Field(default=None, ge=1, le=5)
+    note: str = Field(default="", max_length=400)
 
 
 class CopyPayload(BaseModel):
@@ -155,16 +187,51 @@ def product_dict(product: ShopProduct) -> dict[str, Any]:
     }
 
 
-def order_dict(order: ShopOrder) -> dict[str, Any]:
+def enquiry_message(order: ShopOrder) -> str:
+    """The WhatsApp text a buyer sends. It names the real product and price."""
+    lines = [
+        f"Hello {order.shop_name or 'seller'}, I want to order this item from ZimShop AI:",
+        "",
+        f"Product: {order.product_name or 'Product'}",
+        f"Product ID: {order.product_id}",
+    ]
+    if order.variant:
+        lines.append(f"Variant: {order.variant}")
+    lines.append(f"Price: ${float(order.price or 0):.2f}")
+    lines.append(f"Quantity: {order.quantity}")
+    lines.append(f"Total: ${float(order.total or 0):.2f}")
+    if order.product_link:
+        lines.append(f"Link: {order.product_link}")
+    lines.append("")
+    lines.append(
+        f"My name: {order.buyer_name or '-'}".rstrip()
+    )
+    lines.append(f"My town: {order.buyer_town or '-'}".rstrip())
+    lines.append("Please confirm availability, final price and delivery. Thank you.")
+    return "\n".join(lines)
+
+
+def whatsapp_link(phone: str, text: str) -> str:
+    return whatsapp_url(phone, text)
+
+
+def order_dict(order: ShopOrder, events: list[ShopOrderEvent] | None = None) -> dict[str, Any]:
+    status = LEGACY_STATUSES.get(order.status, order.status)
+    message = order.enquiry_message or enquiry_message(order)
     return {
         "id": str(order.id),
+        "product_id": str(order.product_id) if order.product_id else None,
         "product_name": order.product_name,
         "product_image": order.product_image,
         "price": round(float(order.price or 0), 2),
         "quantity": order.quantity,
+        "variant": order.variant,
         "total": round(float(order.total or 0), 2),
         "payment": order.payment,
-        "status": order.status,
+        "status": status,
+        "product_link": order.product_link,
+        "enquiry_message": message,
+        "whatsapp_link": whatsapp_link(order.merchant_phone or order.seller_phone, message),
         "buyer_name": order.buyer_name,
         "buyer_phone": order.buyer_phone,
         "buyer_town": order.buyer_town,
@@ -172,6 +239,10 @@ def order_dict(order: ShopOrder) -> dict[str, Any]:
         "seller_phone": order.seller_phone,
         "rating": order.rating,
         "created_at": _iso(order.created_at),
+        "history": [
+            {"status": event.status, "actor": event.actor, "note": event.note, "at": _iso(event.created_at)}
+            for event in (events or [])
+        ],
     }
 
 
@@ -376,7 +447,7 @@ def _local_ad(product: str, platform: str, budget: str) -> dict[str, Any]:
         "hashtags": "#ZimShop #Zimbabwe #Harare #Masvingo #BuyLocal #EcoCash",
         "budget_note": f"${amount} reaches about {int(float(amount) * 900)} people in Zimbabwe in 3 days. "
                        f"Boost in the evening, 6pm to 9pm.",
-        "share_url": f"{SITE_URL}/alba-express/?q={quote(product)}",
+        "share_url": f"{SITE_URL}/?ask={quote('Show me ' + product)}",
     }
 
 
@@ -456,43 +527,67 @@ def list_orders(
     orders = list(session.scalars(
         select(ShopOrder).where(column == client).order_by(ShopOrder.created_at.desc())
     ))
-    return [order_dict(item) for item in orders]
+    if not orders:
+        return []
+    events = list(session.scalars(
+        select(ShopOrderEvent)
+        .where(ShopOrderEvent.order_id.in_([order.id for order in orders]))
+        .order_by(ShopOrderEvent.created_at.asc())
+    ))
+    grouped: dict[Any, list[ShopOrderEvent]] = {}
+    for event in events:
+        grouped.setdefault(event.order_id, []).append(event)
+    return [order_dict(order, grouped.get(order.id, [])) for order in orders]
 
 
 @router.post("/orders", status_code=status.HTTP_201_CREATED)
 def create_order(payload: OrderPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Start a WhatsApp enquiry for a real product.
+
+    The price, name, photo and merchant phone come from the database, never from
+    the browser. Opening WhatsApp is only an enquiry: the status stays
+    `enquiry_sent` until the merchant answers.
+    """
     buyer = client_of(request)
-    seller = re.sub(r"[^A-Za-z0-9_-]", "", payload.seller_client_id)[:64]
-    product = None
-    if payload.product_id is not None:
-        product = session.get(ShopProduct, payload.product_id)
-    if product is not None:
-        seller = seller or product.client_id
-        payload.product_name = payload.product_name or product.name
-        payload.product_image = payload.product_image or (product.photos or [None])[0]
-        payload.price = payload.price or float(product.price or 0)
-        payload.shop_name = payload.shop_name or _shop_for(session, product.client_id).shop_name
-        product.orders = (product.orders or 0) + 1
-    if not seller:
-        seller = "guest"
+    if payload.product_id is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose a product to order.")
+    product = session.get(ShopProduct, payload.product_id)
+    if product is None or product.status != "live":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This product is no longer available.")
+
+    seller = product.client_id
+    profile = _shop_for(session, seller)
+    price = round(float(product.price or 0), 2)
+    quantity = payload.quantity
+    photos = [str(item) for item in (product.photos or [])]
     order = ShopOrder(
         seller_client_id=seller,
         buyer_client_id=buyer,
-        product_id=payload.product_id,
-        product_name=payload.product_name,
-        product_image=payload.product_image,
-        price=payload.price,
-        quantity=payload.quantity,
-        total=round(payload.price * payload.quantity, 2),
-        payment=payload.payment,
-        status="new",
-        buyer_name=payload.buyer_name,
-        buyer_phone=payload.buyer_phone,
-        buyer_town=payload.buyer_town,
-        shop_name=payload.shop_name,
-        seller_phone=payload.seller_phone,
+        product_id=product.id,
+        product_name=product.name,
+        product_image=photos[0] if photos else None,
+        price=price,
+        quantity=quantity,
+        variant=payload.variant.strip(),
+        total=round(price * quantity, 2),
+        payment="WhatsApp",
+        status="enquiry_sent",
+        buyer_name=payload.buyer_name.strip(),
+        buyer_phone=payload.buyer_phone.strip(),
+        buyer_town=payload.buyer_town.strip() or product.town,
+        shop_name=profile.shop_name,
+        seller_phone=profile.phone,
+        merchant_phone=profile.phone,
+        product_link=f"{SITE_URL}/product/{product.id}?ref={seller}",
     )
+    order.enquiry_message = enquiry_message(order)
     session.add(order)
+    session.flush()
+    session.add(ShopOrderEvent(
+        order_id=order.id, status="enquiry_sent", actor="buyer",
+        note="Buyer started a WhatsApp enquiry.",
+    ))
+    product.orders = (product.orders or 0) + 1
     session.commit()
     session.refresh(order)
     return order_dict(order)
@@ -514,9 +609,30 @@ def update_order_status(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found.")
     if payload.status not in ORDER_STATUSES:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Unknown order status.")
+
+    is_seller = order.seller_client_id == client
+    current = LEGACY_STATUSES.get(order.status, order.status)
+    allowed = MERCHANT_MOVES if is_seller else BUYER_MOVES
+    if payload.status not in allowed.get(current, set()):
+        if is_seller and current == payload.status:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The order is already in that state.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"This order cannot move from {current.replace('_', ' ')} to {payload.status.replace('_', ' ')}.",
+        )
+
     order.status = payload.status
-    if payload.rating is not None:
+    if payload.rating is not None and (is_seller is False) and payload.status == "completed":
         order.rating = payload.rating
+    session.add(ShopOrderEvent(
+        order_id=order.id,
+        status=payload.status,
+        actor="seller" if is_seller else "buyer",
+        note=payload.note.strip(),
+    ))
     session.commit()
     session.refresh(order)
-    return order_dict(order)
+    events = list(session.scalars(
+        select(ShopOrderEvent).where(ShopOrderEvent.order_id == order.id).order_by(ShopOrderEvent.created_at.asc())
+    ))
+    return order_dict(order, events)
