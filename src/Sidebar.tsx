@@ -13,11 +13,10 @@ type Props = {
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
   onToggleTheme: () => void;
-  onQuickAsk: (text: string) => void;
 };
 
 export function Sidebar({
-  open, conversations, activeId, theme, onClose, onNewChat, onSelect, onDelete, onToggleTheme, onQuickAsk,
+  open, conversations, activeId, theme, onClose, onNewChat, onSelect, onDelete, onToggleTheme,
 }: Props) {
   const groups = conversations.reduce<Record<string, Conversation[]>>((result, conversation) => {
     const label = relativeDay(conversation.updatedAt);
@@ -42,15 +41,15 @@ export function Sidebar({
       </button>
 
       <nav className="side-nav" aria-label="Shop">
-        <button type="button" onClick={() => onQuickAsk("My shop")}>
+        <a href="#/shop" onClick={onClose}>
           <Store size={16} /><span>My Shop</span>
-        </button>
-        <button type="button" onClick={() => onQuickAsk("My products")}>
+        </a>
+        <a href="#/products" onClick={onClose}>
           <Package size={16} /><span>My Products</span>
-        </button>
-        <button type="button" onClick={() => onQuickAsk("My orders")}>
+        </a>
+        <a href="#/orders" onClick={onClose}>
           <ReceiptText size={16} /><span>My Orders</span>
-        </button>
+        </a>
         <a href="/alba-express/">
           <ShoppingBag size={16} /><span>Alba Express</span>
         </a>
