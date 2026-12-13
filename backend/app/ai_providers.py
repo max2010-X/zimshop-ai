@@ -98,9 +98,7 @@ def _openai_stream(base_url: str, api_key: str, model: str, messages: list[dict[
         "messages": messages,
         "temperature": 0.6,
         "stream": True,
-        "response_format": {"type": "text"},
     }
-    payload.pop("response_format", None)
     http_request = request.Request(
         f"{base_url}/chat/completions",
         data=json.dumps(payload).encode(),
