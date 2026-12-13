@@ -1,6 +1,27 @@
 export type Role = "user" | "assistant";
 
-export type Message = { id: string; role: Role; content: string; error?: boolean };
+export type Product = {
+  id: string;
+  source: string;
+  name: string;
+  price: string;
+  currency: string;
+  town: string;
+  seller: string;
+  phone: string;
+  image_url: string | null;
+  stock: string;
+  buy_url: string;
+  chat_url: string;
+};
+
+export type Message = {
+  id: string;
+  role: Role;
+  content: string;
+  error?: boolean;
+  products?: Product[];
+};
 
 export type Conversation = {
   id: string;
@@ -10,15 +31,21 @@ export type Conversation = {
   messages: Message[];
 };
 
+export type Listing = { step: string; data: Record<string, unknown> };
+
+export type Order = { id: string; name: string; price: string; town: string; seller: string; at: number };
+
 export const STORAGE_KEY = "zimshop.chat.v2";
 export const THEME_KEY = "zimshop.theme";
+export const SHOP_KEY = "zimshop.shop.products.v1";
+export const ORDERS_KEY = "zimshop.orders.v1";
 export const logo = "/ZimShop-sticker.png";
 
 export const suggestions = [
-  "Help me write a product description for a second-hand fridge",
-  "A customer says the item arrived damaged. Draft a calm reply",
-  "How do I price school uniforms for a small shop in Harare?",
-  "What is Alba Express and how do buyers contact sellers?",
+  "Laptop Masvingo under $200",
+  "Shoes Harare",
+  "I want to sell tomatoes",
+  "Help my business",
 ];
 
 export function uid(): string {
@@ -40,6 +67,36 @@ export function loadConversations(): Conversation[] {
   } catch {
     return [];
   }
+}
+
+export function loadShop(): Product[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SHOP_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.id === "string") as Product[] : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveShop(products: Product[]) {
+  try {
+    localStorage.setItem(SHOP_KEY, JSON.stringify(products.slice(0, 40)));
+  } catch { /* storage can be blocked */ }
+}
+
+export function loadOrders(): Order[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(ORDERS_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.id === "string") as Order[] : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveOrders(orders: Order[]) {
+  try {
+    localStorage.setItem(ORDERS_KEY, JSON.stringify(orders.slice(0, 40)));
+  } catch { /* storage can be blocked */ }
 }
 
 export function titleFrom(text: string): string {
