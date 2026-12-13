@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Page not found · ZimShop AI</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; text-align: center;
+      font: 16px/1.6 "Inter", "Segoe UI", system-ui, sans-serif; color: #16181a; background: #fff; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p { margin: 0 0 18px; color: #6c7275; }
+    a { color: #0e7a3f; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Page not found</h1>
+    <p>This page does not exist.</p>
+    <p><a href="/">Open ZimShop AI</a> · <a href="/alba-express/">Browse Alba Express</a></p>
+  </main>
+  <script>
+    // Short product links (/product/<id>?ref=<seller>) open the live Alba Express listing.
+    (function () {
+      var match = location.pathname.match(/^\/product\/([A-Za-z0-9_-]{22}|[0-9a-fA-F-]{36})\/?$/);
+      if (!match) return;
+      var raw = match[1];
+      var compact = raw;
+      if (raw.length === 36) {
+        var hex = raw.replace(/-/g, "");
+        var bytes = [];
+        for (var i = 0; i < hex.length; i += 2) bytes.push(parseInt(hex.substr(i, 2), 16));
+        if (bytes.length !== 16) return;
+        compact = btoa(String.fromCharCode.apply(null, bytes))
+          .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+      var ref = new URLSearchParams(location.search).get("ref") || "";
+      var target = "/alba-express/?p=" + encodeURIComponent(compact) + "&from=chat";
+      if (ref) target += "&ref=" + encodeURIComponent(ref);
+      location.replace(target);
+    })();
+  </script>
+</body>
+</html>
