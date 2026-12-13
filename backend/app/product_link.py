@@ -35,7 +35,7 @@ def parse_product_id(value: str) -> UUID:
 
 
 def make_product_share_link(product_id: UUID | str, source: str = "tiktok") -> str:
-    return f"{PUBLIC_BASE_URL}/alba-express/?p={compact_product_id(product_id)}&from={source}"
+    return f"{PUBLIC_BASE_URL}/product/{product_id}?ref=shop&from={source}"
 
 
 def handle_deep_link_product(product: dict[str, Any], seller_id: str, from_source: str) -> dict[str, Any]:
@@ -103,7 +103,7 @@ def product_page(
     which is where the product is actually shown and ordered.
     """
     data = get_product_link(product_id, ref=ref, from_source=from_source, session=session)
-    target = f"/alba-express/?p={compact_product_id(data['id'])}&from={data['from_source']}"
+    target = f"{PUBLIC_BASE_URL}/alba-express/?p={compact_product_id(data['id'])}&from={data['from_source']}"
     if data.get("seller_id"):
         target += f"&ref={data['seller_id']}"
     return RedirectResponse(target, status_code=307)
