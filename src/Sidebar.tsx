@@ -1,7 +1,7 @@
 import {
-  Moon, Package, PanelLeftClose, Plus, ReceiptText, ShoppingBag, Store, Sun, Trash2,
+  Fingerprint, Moon, Package, PanelLeftClose, Plus, ReceiptText, ShoppingBag, Store, Sun, Trash2,
 } from "lucide-react";
-import { logo, relativeDay, type Conversation } from "./chat";
+import { relativeDay, type Conversation } from "./chat";
 
 type Props = {
   open: boolean;
@@ -28,8 +28,8 @@ export function Sidebar({
     <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Chat history">
       <div className="sidebar-head">
         <a className="brand" href="/" onClick={(event) => { event.preventDefault(); onNewChat(); }}>
-          <img src={logo} alt="" className="brand-logo" />
-          <span className="brand-name">ZimShop <b>AI</b></span>
+          <span className="brand-mark"><Fingerprint size={21} strokeWidth={2.6} /></span>
+          <span className="brand-word">ZimShop<i>.</i></span>
         </a>
         <button className="icon-button sidebar-close" type="button" aria-label="Close menu" onClick={onClose}>
           <PanelLeftClose size={18} />
