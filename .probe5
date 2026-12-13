@@ -1,0 +1,1 @@
+2. Add one AI key to the API environment. Supported: `OPENAI_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, or `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`. Without a key the chat answers with setup instructions instead of pretending to be an AI.
