@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 
 from .database import get_session
 from .marketplace import _get_seller
-from .models import MarketplaceBusiness, MarketplaceProduct, ProductShareClick
+from urllib.parse import quote
+
+from .models import MarketplaceBusiness, MarketplaceProduct, ProductShareClick, ShopProduct
 
 router = APIRouter(tags=["product-links"])
 VALID_SOURCES = {"tiktok", "facebook", "status", "whatsapp"}
@@ -49,7 +51,7 @@ def handle_deep_link_product(product: dict[str, Any], seller_id: str, from_sourc
 @router.get("/api/products/{product_id}")
 def get_product_link(
     product_id: str,
-    ref: UUID | None = None,
+    ref: str | None = None,
     from_source: str | None = Query(default=None, alias="from"),
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
@@ -72,7 +74,7 @@ def get_product_link(
     if source in VALID_SOURCES:
         session.add(ProductShareClick(product_id=product.id, seller_id=seller.id, from_source=source))
         session.commit()
-    elif ref == seller.id:
+    elif ref and ref == str(seller.id):
         session.add(ProductShareClick(product_id=product.id, seller_id=seller.id, from_source=source))
         session.commit()
 
@@ -93,7 +95,7 @@ def get_product_link(
 @router.get("/product/{product_id}")
 def product_page(
     product_id: str,
-    ref: UUID | None = None,
+    ref: str | None = None,
     from_source: str | None = Query(default=None, alias="from"),
     session: Session = Depends(get_session),
 ) -> RedirectResponse:
@@ -102,7 +104,17 @@ def product_page(
     It records the click and sends the visitor to the live Alba Express page,
     which is where the product is actually shown and ordered.
     """
-    data = get_product_link(product_id, ref=ref, from_source=from_source, session=session)
+    try:
+        data = get_product_link(product_id, ref=ref, from_source=from_source, session=session)
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
+        # A shop product made in the chat or a workspace has no marketplace row yet.
+        shop_product = session.get(ShopProduct, parse_product_id(product_id))
+        if shop_product is None or shop_product.status != "live":
+            raise
+        target = f"{PUBLIC_BASE_URL}/alba-express/?q={quote(shop_product.name)}&from=chat"
+        return RedirectResponse(target, status_code=307)
     target = f"{PUBLIC_BASE_URL}/alba-express/?p={compact_product_id(data['id'])}&from={data['from_source']}"
     if data.get("seller_id"):
         target += f"&ref={data['seller_id']}"
