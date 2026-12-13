@@ -81,46 +81,6 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
-class Subscription(Base):
-    __tablename__ = "subscriptions"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
-    phone_number: Mapped[str | None] = mapped_column(String(20))
-    plan: Mapped[str] = mapped_column(String(20), nullable=False, default="starter")
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="inactive")
-    trial_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    period_starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
-    renewal_reminder_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
-
-
-class SubscriptionPayment(Base):
-    __tablename__ = "subscription_payments"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    subscription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("subscriptions.id", ondelete="CASCADE"), nullable=False, index=True)
-    reference: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
-    plan: Mapped[str] = mapped_column(String(20), nullable=False)
-    amount: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
-    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
-    poll_url: Mapped[str | None] = mapped_column(Text)
-    instructions: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-
-class SubscriptionSetting(Base):
-    __tablename__ = "subscription_settings"
-
-    key: Mapped[str] = mapped_column(String(50), primary_key=True)
-    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False)
-
-
 class AuthSession(Base):
     __tablename__ = "auth_sessions"
 
@@ -171,70 +131,6 @@ class BotProduct(Base):
     interests: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-
-class StoredProductImage(Base):
-    __tablename__ = "stored_product_images"
-
-    filename: Mapped[str] = mapped_column(String(40), primary_key=True)
-    content_type: Mapped[str] = mapped_column(String(30), nullable=False)
-    contents: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-
-class MarketplaceSearchQuery(Base):
-    __tablename__ = "marketplace_search_queries"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    query: Mapped[str] = mapped_column(String(120), nullable=False)
-    result_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
-
-
-class MarketplaceBusiness(Base):
-    __tablename__ = "marketplace_businesses"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
-    business_name: Mapped[str] = mapped_column(String(200), nullable=False)
-    phone_number: Mapped[str] = mapped_column(String(40), nullable=False)
-    location: Mapped[str] = mapped_column(String(120), nullable=False)
-    physical_address: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    legal_status: Mapped[str] = mapped_column(String(30), nullable=False, default="individual")
-    registration_details: Mapped[str] = mapped_column(String(200), nullable=False, default="")
-    delivery_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    delivery_areas: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
-
-
-class MarketplaceProduct(Base):
-    __tablename__ = "marketplace_products"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    business_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("marketplace_businesses.id", ondelete="CASCADE"), nullable=False, index=True)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    price: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
-    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
-    condition: Mapped[str] = mapped_column(String(20), nullable=False, default="new")
-    image_url: Mapped[str | None] = mapped_column(String(1000))
-    in_stock: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    details_confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
-
-
-class ProductShareClick(Base):
-    __tablename__ = "product_share_clicks"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("marketplace_products.id", ondelete="CASCADE"), nullable=False, index=True)
-    seller_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("marketplace_businesses.id", ondelete="CASCADE"), nullable=False, index=True)
-    from_source: Mapped[str] = mapped_column(String(30), nullable=False, default="other")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
 
 class ShopProfile(Base):
@@ -289,9 +185,13 @@ class ShopOrder(Base):
     product_image: Mapped[str | None] = mapped_column(String(1000))
     price: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    variant: Mapped[str] = mapped_column(String(60), nullable=False, default="")
     total: Mapped[float] = mapped_column(Float, nullable=False, default=0)
-    payment: Mapped[str] = mapped_column(String(20), nullable=False, default="EcoCash")
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="new")
+    payment: Mapped[str] = mapped_column(String(20), nullable=False, default="WhatsApp")
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="enquiry_sent")
+    product_link: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    merchant_phone: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    enquiry_message: Mapped[str] = mapped_column(Text, nullable=False, default="")
     buyer_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     buyer_phone: Mapped[str] = mapped_column(String(40), nullable=False, default="")
     buyer_town: Mapped[str] = mapped_column(String(120), nullable=False, default="")
@@ -300,6 +200,18 @@ class ShopOrder(Base):
     rating: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class ShopOrderEvent(Base):
+    """One step in the enquiry history: who changed the status and why."""
+    __tablename__ = "shop_order_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("shop_orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+    actor: Mapped[str] = mapped_column(String(10), nullable=False, default="seller")
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class BotLearnedPhrase(Base):
