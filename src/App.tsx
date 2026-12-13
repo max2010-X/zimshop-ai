@@ -1,263 +1,293 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUp, Menu, Square, Store } from "lucide-react";
+import { apiBase, type ChatStatus } from "./api";
+import { MessageItem } from "./MessageItem";
+import { Sidebar } from "./Sidebar";
 import {
-  ArrowDownToLine, ArrowUpRight, BarChart3, Cable, CalendarClock, Check, ChevronDown, CircleAlert, Clock3,
-  Copy, CreditCard, Headphones, Inbox, LoaderCircle, Megaphone, MessageSquareText, Plus, Send, Tag, UsersRound,
-  Search, Sparkles, WandSparkles,
-} from "lucide-react";
-  import MarketplaceWorkspace from "./MarketplaceWorkspace";
-import BotWorkspace, { type BotView } from "./BotWorkspace";
-import GatewayWorkspace from "./GatewayWorkspace";
-import SubscriptionWorkspace from "./SubscriptionWorkspace";
-  import { apiBase } from "./api";
-
-type Analysis = {
-  intent: string;
-  priority: "High" | "Medium" | "Low";
-  next_step: string;
-  reply: string;
-  mode: string;
-};
-
-type Followup = Analysis & {
-  id: string;
-  customer: string;
-  message: string;
-  created_at: string;
-};
-
-type ActiveView = "marketplace" | "enquiries" | "gateway" | "billing" | BotView;
-const zimshopLogo = "/ZimShop-sticker.png";
-const exampleMessage = "Hi, I need 20 T-shirts printed for an event next Friday. How much would it cost?";
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBase}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  const body = await response.text();
-  let payload: unknown = null;
-  if (body.trim()) {
-    try {
-      payload = JSON.parse(body);
-    } catch {
-      if (response.ok) throw new Error("The server returned an invalid response. Please try again.");
-    }
-  }
-  if (!response.ok) {
-    const detail = payload && typeof payload === "object" && "detail" in payload
-      ? String(payload.detail)
-      : body.trim() || `Request failed (${response.status})`;
-    throw new Error(detail);
-  }
-  if (response.status === 204) return undefined as T;
-  if (!body.trim()) throw new Error("The server returned an empty response. Please try again.");
-  return payload as T;
-}
-
-function formatTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-  }).format(new Date(value));
-}
+  THEME_KEY, logo, loadConversations, suggestions, titleFrom, uid,
+  type Conversation, type Message,
+} from "./chat";
 
 export default function App() {
-  const [customer, setCustomer] = useState("");
-  const [message, setMessage] = useState("");
-  const [analysis, setAnalysis] = useState<Analysis | null>(null);
-  const [draft, setDraft] = useState("");
-  const [followups, setFollowups] = useState<Followup[]>([]);
-  const [followupsLoading, setFollowupsLoading] = useState(true);
+  const [conversations, setConversations] = useState<Conversation[]>(() => loadConversations());
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [activeView, setActiveView] = useState<ActiveView>("marketplace");
-  const [authChecked, setAuthChecked] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
+  const [status, setStatus] = useState<ChatStatus | null>(null);
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const active = conversations.find((item) => item.id === activeId) ?? null;
 
   useEffect(() => {
-    void request<{ id: string }>("/api/v1/marketplace/seller/account")
-      .then(() => setSignedIn(true))
-      .catch(() => setSignedIn(false))
-      .finally(() => setAuthChecked(true));
+    localStorage.setItem("zimshop.chat.v2", JSON.stringify(conversations));
+  }, [conversations]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem(THEME_KEY, theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const ask = new URLSearchParams(window.location.search).get("ask");
+    if (!ask) return;
+    setInput(ask.slice(0, 600));
+    window.history.replaceState(null, "", window.location.pathname);
+    textareaRef.current?.focus();
   }, []);
 
-  const viewLabels: Record<ActiveView, string> = {
-    marketplace: "Smart Match",
-    enquiries: "Enquiry desk",
-    gateway: "Integration",
-    billing: "Subscriptions",
-    bots: "Marketing",
-    contacts: "Contacts and consent",
-    campaigns: "Schedule a message",
-    catalog: "Catalog and shop details",
-    reports: "SMS results (analysis)",
-  };
-
-  async function refreshFollowups(): Promise<boolean> {
-    setFollowupsLoading(true);
-    try {
-      setFollowups(await request<Followup[]>("/api/v1/followups"));
-      return true;
-    } catch {
-      setNotice("Connect to the ZimShop AI API to load your follow-up queue.");
-      return false;
-    } finally {
-      setFollowupsLoading(false);
-    }
-  }
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(`${apiBase}/api/v1/chat/status`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: ChatStatus | null) => {
+        if (!cancelled && body) setStatus(body);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
-    if (activeView === "enquiries") void refreshFollowups();
-  }, [activeView]);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [active?.messages, busy]);
 
-  async function analyze(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!message.trim()) {
-      setNotice("Add a customer message before analyzing.");
-      return;
-    }
+  useEffect(() => {
+    const area = textareaRef.current;
+    if (!area) return;
+    area.style.height = "auto";
+    area.style.height = `${Math.min(area.scrollHeight, 220)}px`;
+  }, [input]);
+
+  const updateMessage = useCallback(
+    (conversationId: string, messageId: string, update: (message: Message) => Message) => {
+      setConversations((current) =>
+        current.map((conversation) =>
+          conversation.id === conversationId
+            ? {
+                ...conversation,
+                messages: conversation.messages.map((message) =>
+                  message.id === messageId ? update(message) : message),
+              }
+            : conversation));
+    },
+    [],
+  );
+
+  async function send(rawText: string) {
+    const text = rawText.trim();
+    if (!text || busy) return;
+
+    const now = Date.now();
+    const conversationId = activeId ?? uid();
+    const userMessage: Message = { id: uid(), role: "user", content: text };
+    const assistantMessage: Message = { id: uid(), role: "assistant", content: "" };
+
+    const existing = conversations.find((item) => item.id === conversationId);
+    const previous = existing ? existing.messages : [];
+    const history = [...previous, userMessage].map(({ role, content }) => ({ role, content }));
+    const next: Conversation = existing
+      ? { ...existing, messages: [...previous, userMessage, assistantMessage], updatedAt: now }
+      : {
+          id: conversationId,
+          title: titleFrom(text),
+          createdAt: now,
+          updatedAt: now,
+          messages: [userMessage, assistantMessage],
+        };
+    setConversations((current) => [next, ...current.filter((item) => item.id !== conversationId)]);
+    setActiveId(conversationId);
+    setInput("");
     setBusy(true);
-    setNotice("");
+    setSidebarOpen(false);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let received = "";
+
     try {
-      const result = await request<Analysis>("/api/v1/analyze", {
-        method: "POST", body: JSON.stringify({ customer, message }),
+      const response = await fetch(`${apiBase}/api/v1/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history }),
+        signal: controller.signal,
       });
-      setAnalysis(result);
-      setDraft(result.reply);
+      if (!response.ok || !response.body) {
+        let detail = `The assistant is unavailable (${response.status}).`;
+        try {
+          const body = await response.json();
+          if (body && typeof body.detail === "string") detail = body.detail;
+        } catch { /* keep the status message */ }
+        throw new Error(detail);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let split = buffer.indexOf("\n\n");
+        while (split !== -1) {
+          const block = buffer.slice(0, split);
+          buffer = buffer.slice(split + 2);
+          for (const line of block.split("\n")) {
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload) continue;
+            try {
+              const event = JSON.parse(payload) as { type: string; text?: string; detail?: string };
+              if (event.type === "delta" && event.text) {
+                received += event.text;
+                const chunk = event.text;
+                updateMessage(conversationId, assistantMessage.id, (message) => ({
+                  ...message, content: message.content + chunk,
+                }));
+              } else if (event.type === "error") {
+                throw new Error(event.detail || "The answer stopped early.");
+              }
+            } catch (error) {
+              if (error instanceof Error && error.message === "The answer stopped early.") throw error;
+            }
+          }
+          split = buffer.indexOf("\n\n");
+        }
+      }
+
+      if (!received.trim()) {
+        updateMessage(conversationId, assistantMessage.id, (message) => ({
+          ...message,
+          content: "The assistant returned an empty answer. Please try again.",
+          error: true,
+        }));
+      }
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Analysis failed. Try again.");
+      const aborted = error instanceof DOMException && error.name === "AbortError";
+      const detail = aborted
+        ? "_Stopped._"
+        : error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again.";
+      updateMessage(conversationId, assistantMessage.id, (message) => ({
+        ...message,
+        content: message.content ? `${message.content}\n\n_${detail}_` : detail,
+        error: true,
+      }));
     } finally {
+      abortRef.current = null;
       setBusy(false);
     }
   }
 
-  async function saveFollowup() {
-    if (!analysis) return;
-    setSaving(true);
-    setNotice("");
-    try {
-      await request<Followup>("/api/v1/followups", {
-        method: "POST",
-        body: JSON.stringify({
-          ...analysis, customer: customer.trim() || "Unknown customer",
-          message: message.trim(), reply: draft,
-        }),
-      });
-      if (await refreshFollowups()) setNotice("Follow-up saved to your queue.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not save this follow-up.");
-    } finally {
-      setSaving(false);
-    }
+  function newChat() {
+    abortRef.current?.abort();
+    setActiveId(null);
+    setInput("");
+    setSidebarOpen(false);
+    textareaRef.current?.focus();
   }
 
-  async function copyDraft() {
-    try {
-      await navigator.clipboard.writeText(draft);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setNotice("Clipboard access is unavailable on this device.");
-    }
+  function deleteChat(id: string) {
+    setConversations((current) => current.filter((item) => item.id !== id));
+    if (id === activeId) setActiveId(null);
   }
-
-  async function copySavedReply(item: Followup) {
-    try {
-      await navigator.clipboard.writeText(item.reply);
-      setNotice(`Reply for ${item.customer} copied.`);
-    } catch {
-      setNotice("Clipboard access is unavailable on this device.");
-    }
-  }
-
-  function newEnquiry() {
-    setCustomer("");
-    setMessage("");
-    setAnalysis(null);
-    setDraft("");
-    setNotice("");
-  }
-
-  if (!authChecked) return <main className="workspace-auth-loading">Checking your business account…</main>;
-  if (!signedIn) return <MarketplaceWorkspace initialMode="seller" onAuthenticated={() => setSignedIn(true)} />;
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="#home" aria-label="ZimShop AI home">
-          <img className="brand-mark" src={zimshopLogo} alt="" />
-        </a>
-        <div className="workspace-switch">
-          <span className="workspace-avatar">Z</span>
-          <span className="workspace-name"><strong>ZimShop</strong><small>Customer operations</small></span>
-          <ChevronDown size={15} />
-        </div>
-        <div className="nav-label">WORKSPACE</div>
-        <nav className="main-nav" aria-label="Main navigation">
-          <a className={`nav-item ${activeView === "marketplace" ? "active" : ""}`} href="#marketplace" aria-label="Smart Match" title="Smart Match" onClick={(event) => { event.preventDefault(); setActiveView("marketplace"); }}><Search size={17} /><span>Smart Match</span></a>
-          <a className={`nav-item ${activeView === "enquiries" ? "active" : ""}`} href="#inbox" aria-label="Enquiry desk" title="Enquiry desk" onClick={(event) => { event.preventDefault(); setActiveView("enquiries"); }}><Inbox size={17} /><span>Enquiry desk</span><span className="nav-count"></span></a>
-          <a className={`nav-item ${activeView === "reports" ? "active" : ""}`} href="#sms-reports" aria-label="SMS results (analysis)" title="SMS results (analysis)" onClick={(event) => { event.preventDefault(); setActiveView("reports"); }}><BarChart3 size={17} /><span>SMS results (analysis)</span></a>
-          <a className={`nav-item ${activeView === "catalog" ? "active" : ""}`} href="#sms-catalog" aria-label="Catalog and shop details" title="Catalog and shop details" onClick={(event) => { event.preventDefault(); setActiveView("catalog"); }}><Tag size={17} /><span>Catalog and shop details</span></a>
-          <a className={`nav-item ${activeView === "bots" ? "active" : ""}`} href="#bots" aria-label="Marketing" title="Marketing" onClick={(event) => { event.preventDefault(); setActiveView("bots"); }}><Megaphone size={17} /><span>Marketing</span></a>
-          <a className={`nav-item ${activeView === "gateway" ? "active" : ""}`} href="#sms-gateway" aria-label="Integration" title="Integration" onClick={(event) => { event.preventDefault(); setActiveView("gateway"); }}><Cable size={17} /><span>Integration</span></a>
-          <a className={`nav-item ${activeView === "billing" ? "active" : ""}`} href="#subscriptions" aria-label="Subscriptions" title="Subscriptions" onClick={(event) => { event.preventDefault(); setActiveView("billing"); }}><CreditCard size={17} /><span>Subscriptions</span></a>
-          <div className="nav-label nav-group-label">SMS WORKSPACE</div>
-          <a className={`nav-item ${activeView === "contacts" ? "active" : ""}`} href="#sms-contacts" aria-label="Contacts and consent" title="Contacts and consent" onClick={(event) => { event.preventDefault(); setActiveView("contacts"); }}><UsersRound size={17} /><span>Contacts and consent</span></a>
-          <a className={`nav-item ${activeView === "campaigns" ? "active" : ""}`} href="#sms-campaigns" aria-label="Schedule a message" title="Schedule a message" onClick={(event) => { event.preventDefault(); setActiveView("campaigns"); }}><CalendarClock size={17} /><span>Schedule a message</span></a>
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="support-card"><span className="support-icon"><Headphones size={16} /></span><div><strong>Need a hand?</strong><small>Visit the help centre</small></div><ArrowUpRight size={14} /></div>
-          <div className="profile"><span className="profile-avatar">Z</span><div><strong>ZimShop workspace</strong><small>Customer operations</small></div><ChevronDown size={15} /></div>
-        </div>
-      </aside>
+    <div className="app">
+      <Sidebar
+        open={sidebarOpen}
+        conversations={conversations}
+        activeId={activeId}
+        theme={theme}
+        onClose={() => setSidebarOpen(false)}
+        onNewChat={newChat}
+        onSelect={(id) => { setActiveId(id); setSidebarOpen(false); }}
+        onDelete={deleteChat}
+        onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+      />
 
-      <main id="home" className="main-content">
+      {sidebarOpen &&
+        <button className="scrim" type="button" aria-label="Close menu" onClick={() => setSidebarOpen(false)} />}
+
+      <main className="main">
         <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> <strong>{viewLabels[activeView]}</strong></div>
-          <div className="topbar-right"><span className="connection-dot" /> Web workspace <span className="topbar-divider" /><span className="date-label">ZIMBABWE / WORKSPACE</span></div>
+          <button className="icon-button menu-button" type="button" aria-label="Open menu"
+            onClick={() => setSidebarOpen(true)}>
+            <Menu size={20} />
+          </button>
+          <span className="topbar-title">ZimShop AI</span>
+          <span className="topbar-spacer" />
+          {status && !status.configured &&
+            <span className="status-pill warn" title="Add an AI key on the server to answer questions.">
+              AI not connected
+            </span>}
+          <a className="topbar-link" href="/alba-express/">
+            <Store size={15} /> <span className="topbar-link-label">Alba Express</span>
+          </a>
         </header>
 
-        <div className={`page-wrap ${activeView !== "enquiries" ? "bot-page-wrap" : ""}`}>
-          {activeView === "marketplace" ? <MarketplaceWorkspace onUnauthenticated={() => setSignedIn(false)} /> : activeView === "gateway" ? <GatewayWorkspace /> : activeView === "billing" ? <SubscriptionWorkspace /> : activeView !== "enquiries" ? <BotWorkspace view={activeView} onOpenGateway={() => setActiveView("gateway")} /> : <>
-          <div className="page-heading">
-            <div><div className="eyebrow"><span className="eyebrow-line" /> CUSTOMER OPERATIONS / 01</div><h1>Enquiry desk<span>.</span></h1><p>Make every customer message a clear next step.</p></div>
-            <button className="button button-quiet" type="button" onClick={newEnquiry}><Plus size={16} /> New enquiry</button>
-          </div>
-
-          {notice && <div className="notice" role="status"><CircleAlert size={16} /><span>{notice}</span><button type="button" aria-label="Dismiss" onClick={() => setNotice("")}>×</button></div>}
-
-          <div className="workspace-grid">
-            <section id="inbox" className="compose-column">
-              <form className="panel compose-panel" onSubmit={analyze}>
-                <div className="panel-heading"><div><span className="step-index">01</span><div><h2>New enquiry</h2><p>Paste a customer message to get started.</p></div></div><span className="private-label">PRIVATE</span></div>
-                <label className="field-label" htmlFor="customer">CUSTOMER <span>OPTIONAL</span></label>
-                <input id="customer" className="text-input" value={customer} onChange={(event) => setCustomer(event.target.value)} placeholder="Name of the customer" maxLength={200} />
-                <div className="field-heading"><label className="field-label" htmlFor="message">MESSAGE</label><button type="button" className="text-action" onClick={() => { setCustomer("Alex"); setMessage(exampleMessage); }}>Use example <ArrowUpRight size={13} /></button></div>
-                <textarea id="message" className="message-input" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Paste the customer’s message here…" maxLength={10000} required />
-                <div className="compose-footer"><span><MessageSquareText size={14} /> {message.length} / 10,000</span><button type="submit" className="button button-primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <WandSparkles size={16} />}{busy ? "Analyzing" : "Analyze enquiry"}<ArrowUpRight size={15} /></button></div>
-              </form>
-
-              <section className="activity-panel"><div className="activity-title"><span className="activity-pulse" /><h2>Activity</h2><span className="activity-caption">THIS SESSION</span></div><div className="activity-row"><span className="activity-symbol"><Inbox size={14} /></span><p>Enquiry desk ready <time>just now</time></p><span className="activity-status">READY</span></div>{analysis && <div className="activity-row"><span className="activity-symbol violet"><Sparkles size={14} /></span><p>Analysis complete <time>{analysis.mode}</time></p><span className="activity-status done">DONE</span></div>}</section>
+        <div className="thread">
+          {!active || active.messages.length === 0 ? (
+            <section className="empty">
+              <img src={logo} alt="" className="empty-logo" />
+              <h1>What can I help with?</h1>
+              <p>Ask about a product, a customer message, a price or your business.</p>
+              <div className="suggestions">
+                {suggestions.map((suggestion) => (
+                  <button key={suggestion} type="button" onClick={() => void send(suggestion)}>
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
             </section>
+          ) : (
+            <div className="messages">
+              {active.messages.map((message) => <MessageItem key={message.id} message={message} />)}
+              <div ref={bottomRef} />
+            </div>
+          )}
+        </div>
 
-            <section className="results-column" aria-live="polite">
-              <div className="results-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> AI WORKSPACE / 02</span><h2>Suggested response</h2></div>{analysis && <span className="mode-tag"><span />{analysis.mode}</span>}</div>
-              {analysis ? <>
-                <div className="analysis-summary"><div className="summary-intent"><span className="summary-label">DETECTED INTENT</span><strong>{analysis.intent}</strong></div><div className="priority-block"><span className="summary-label">PRIORITY</span><span className={`priority-pill ${analysis.priority.toLowerCase()}`}><span />{analysis.priority}</span></div></div>
-                <div className="next-step"><span className="next-step-icon"><ArrowDownToLine size={16} /></span><div><span className="summary-label">RECOMMENDED NEXT STEP</span><p>{analysis.next_step}</p></div></div>
-                <div className="reply-card"><div className="reply-card-heading"><span><span className="reply-heading-icon"><MessageSquareText size={14} /></span> REPLY DRAFT</span><span className="draft-only">DRAFT ONLY</span></div><textarea aria-label="Reply draft" value={draft} onChange={(event) => setDraft(event.target.value)} /><div className="reply-card-footer"><span>Review before sending. Nothing is sent automatically.</span><button type="button" className="copy-button" onClick={copyDraft} title="Copy reply" aria-label="Copy reply">{copied ? <Check size={15} /> : <Copy size={15} />}</button></div></div>
-                <div className="result-actions"><button type="button" className="button button-primary save-button" onClick={saveFollowup} disabled={saving}>{saving ? <LoaderCircle className="spin" size={16} /> : <Clock3 size={16} />}{saving ? "Saving" : "Save to follow-up queue"}</button><button type="button" className="button button-secondary" onClick={newEnquiry}><Plus size={15} /> New</button></div>
-              </> : <div className="empty-analysis"><div className="empty-illustration"><span className="empty-orbit orbit-one" /><span className="empty-orbit orbit-two" /><span className="empty-icon"><WandSparkles size={22} /></span></div><h3>Your next step starts here.</h3><p>Run an analysis to surface customer intent, priority, and a reply draft.</p><div className="empty-footnote"><span /> ENQUIRIES STAY PRIVATE</div></div>}
-            </section>
-          </div>
-
-          <section id="queue" className="queue-section" aria-busy={followupsLoading}><div className="queue-heading"><div><span className="eyebrow"><span className="eyebrow-line" /> KEEP THINGS MOVING / 03</span><h2>Follow-up queue <span className="queue-count">{followups.length.toString().padStart(2, "0")}</span></h2></div><span className="queue-sort">Newest first <ChevronDown size={14} /></span></div>
-            {followupsLoading ? <div className="queue-empty"><span className="queue-empty-icon"><LoaderCircle className="spin" size={17} /></span><div><strong>Loading your queue…</strong><p>Fetching saved customer enquiries.</p></div></div> : followups.length ? <div className="queue-table"><div className="queue-table-head"><span>CUSTOMER / MESSAGE</span><span>INTENT</span><span>PRIORITY</span><span>CREATED</span><span /></div>{followups.map((item) => <article className="queue-row" key={item.id}><div className="queue-customer"><span className="customer-avatar">{(item.customer[0] || "?").toUpperCase()}</span><div><strong>{item.customer}</strong><p>{item.message}</p></div></div><span className="queue-intent">{item.intent}</span><span className={`priority-pill ${item.priority.toLowerCase()}`}><span />{item.priority}</span><time>{formatTime(item.created_at)}</time><button className="row-action" title="Copy saved reply" aria-label={`Copy reply for ${item.customer}`} onClick={() => void copySavedReply(item)}><Send size={15} /></button></article>)}</div> : <div className="queue-empty"><span className="queue-empty-icon"><Clock3 size={17} /></span><div><strong>Your queue is clear.</strong><p>Save an analyzed enquiry and it will be ready for follow-up here.</p></div></div>}
-          </section>
-          <footer className="page-footer"><span>ZimShop AI <span className="footer-slash">/</span> CUSTOMER OPERATIONS</span><span>AI drafts only. Your team stays in control.</span></footer>
-          </>}
+        <div className="composer-wrap">
+          <form className={`composer ${busy ? "busy" : ""}`}
+            onSubmit={(event) => { event.preventDefault(); void send(input); }}>
+            <textarea
+              ref={textareaRef}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void send(input);
+                }
+              }}
+              rows={1}
+              placeholder="Message ZimShop AI"
+              aria-label="Message ZimShop AI"
+              maxLength={8000}
+            />
+            {busy ? (
+              <button className="send stop" type="button" onClick={() => abortRef.current?.abort()} aria-label="Stop">
+                <Square size={14} fill="currentColor" />
+              </button>
+            ) : (
+              <button className="send" type="submit" disabled={!input.trim()} aria-label="Send">
+                <ArrowUp size={18} />
+              </button>
+            )}
+          </form>
+          <p className="composer-note">
+            ZimShop AI can make mistakes. Check prices, stock and delivery with the seller.
+          </p>
         </div>
       </main>
     </div>
