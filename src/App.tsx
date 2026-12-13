@@ -3,11 +3,16 @@ import { ArrowUp, Menu, Paperclip, Square, Store, X } from "lucide-react";
 import { apiBase, type ChatStatus } from "./api";
 import { MessageItem } from "./MessageItem";
 import { Sidebar } from "./Sidebar";
+import { MyOrders } from "./workspace/MyOrders";
+import { MyProducts } from "./workspace/MyProducts";
+import { MyShop } from "./workspace/MyShop";
 import {
   THEME_KEY, logo, loadConversations, loadOrders, loadShop, saveOrders, saveShop,
   suggestions, titleFrom, uid,
   type Conversation, type Listing, type Message, type Order, type Product,
 } from "./chat";
+
+const readView = (): string => window.location.hash.replace(/^#\/?/, "").replace(/\/$/, "");
 
 type ProductEvent = { type: string; products?: Product[] };
 type DoneEvent = { type: string; provider?: string; listing?: Listing | null };
@@ -30,6 +35,7 @@ export default function App() {
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [view, setView] = useState<string>(() => readView());
 
   const abortRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -41,6 +47,12 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("zimshop.chat.v2", JSON.stringify(conversations));
   }, [conversations]);
+
+  useEffect(() => {
+    const onHash = () => setView(readView());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -284,14 +296,9 @@ export default function App() {
     if (id === activeId) setActiveId(null);
   }
 
-  function quickAsk(text: string) {
-    if (busy) return;
-    abortRef.current?.abort();
-    setListing(null);
-    setPhotoUrl(null);
-    setPhotoName("");
-    void send(text, true);
-  }
+  if (view === "shop") return <MyShop />;
+  if (view === "products") return <MyProducts />;
+  if (view === "orders") return <MyOrders />;
 
   return (
     <div className="app">
@@ -305,7 +312,6 @@ export default function App() {
         onSelect={(id) => { setActiveId(id); setSidebarOpen(false); }}
         onDelete={deleteChat}
         onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
-        onQuickAsk={quickAsk}
       />
 
       {sidebarOpen &&
