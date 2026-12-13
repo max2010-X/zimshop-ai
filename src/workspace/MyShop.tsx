@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check, Copy, Loader2, Megaphone, Pencil, Send, Sparkles, Star, TrendingUp,
+  Check, Copy, Fingerprint, Loader2, Megaphone, Pencil, Send, Sparkles, Star, TrendingUp,
   Wallet, ExternalLink, Share2,
 } from "lucide-react";
-import { logo } from "../chat";
 import { WorkspaceShell } from "./Shell";
 import { copyText, openShare, tiktokShare, whatsappShare } from "./share";
 import {
@@ -120,7 +119,7 @@ export function MyShop() {
 
         <section className="shop-head">
           <div className="shop-logo">
-            {shop.logo_url ? <img src={absolute(shop.logo_url)} alt="" /> : <img src={logo} alt="" />}
+            {shop.logo_url ? <img src={absolute(shop.logo_url)} alt="" /> : <Fingerprint size={30} strokeWidth={2.4} />}
           </div>
           <div className="shop-id">
             <h2>{shop.shop_name || "My Shop"}</h2>
@@ -128,7 +127,6 @@ export function MyShop() {
             <div className="shop-badges">
               <span className="badge"><Star size={13} /> {shop.rating.toFixed(1)}</span>
               <span className="badge"><TrendingUp size={13} /> {shop.sales} sales</span>
-              {shop.ecocash && <span className="badge"><Wallet size={13} /> EcoCash ready</span>}
             </div>
           </div>
           <button className="ws-button ghost" type="button" onClick={() => setTab("settings")}>
