@@ -20,7 +20,7 @@ BUSINESS_HELP = [
         "**Pricing your product**\n\n"
         "1. Add up your cost: stock + transport + packaging.\n"
         "2. Add 20% to 35% profit.\n"
-        "3. Check 3 Alba Express sellers for the same item.\n"
+        "3. Check 3 ZimShop AI sellers for the same item.\n"
         "4. Set one price in USD and one EcoCash price. Keep the EcoCash price a little higher "
         "to cover cash-out fees.\n\n"
         "Example: cost $10, add 30% then sell at $13.\n\n"
@@ -42,7 +42,7 @@ BUSINESS_HELP = [
         "2. Ask every buyer to send your link to 2 friends.\n"
         "3. Put your shop name and phone on the product photo.\n"
         "4. Answer messages in under 5 minutes. Fast sellers win.\n"
-        "5. List every product on Alba Express so buyers can find you.",
+        "5. List every product on ZimShop AI so buyers can find you.",
     ),
     (
         ("photo", "photos", "picture", "camera"),
@@ -62,11 +62,11 @@ BUSINESS_FALLBACK = (
     "2. Write a TikTok or WhatsApp caption\n"
     "3. How to get more customers\n"
     "4. How to take good product photos\n"
-    "5. List a new product on Alba Express"
+    "5. List a new product on ZimShop AI"
 )
 
 LIST_PROMPT = (
-    "Great! Let's put your product on Alba Express. I will ask one short question at a time.\n\n"
+    "Great! Let's put your product on ZimShop AI. I will ask one short question at a time.\n\n"
     "**Step 1 of 6:** Send me a photo of your product. Tap the paperclip and choose a picture, "
     "or type *skip*."
 )
@@ -89,12 +89,12 @@ def my_products(session: Session, ids: list[str]) -> dict[str, Any]:
             "text": (
                 "You have no products yet.\n\n"
                 "Type **I want to sell** and I will ask you 6 short questions. "
-                "Your product goes on Alba Express."
+                "Your product goes on ZimShop AI."
             ),
             "products": [], "listing": None, "provider": "shop",
         }
     return {
-        "text": f"You have **{len(cards)}** product(s) on Alba Express. Tap a card to buy or share it.",
+        "text": f"You have **{len(cards)}** product(s) on ZimShop AI. Tap a card to buy or share it.",
         "products": cards, "listing": None, "provider": "shop",
     }
 
@@ -108,7 +108,7 @@ def my_shop(session: Session, ids: list[str]) -> dict[str, Any]:
                 "No products yet. Let's fix that.\n\n"
                 "1. Sell a product (I ask 6 short questions)\n"
                 "2. Get business help (price, caption, customers)\n"
-                "3. Browse Alba Express"
+                "3. Browse ZimShop AI"
             ),
             "products": [], "listing": None, "provider": "shop",
         }
@@ -128,7 +128,7 @@ def my_orders(orders: list[dict[str, Any]]) -> dict[str, Any]:
             "text": (
                 "**My Orders**\n\n"
                 "No enquiries yet. An order here is an enquiry to the seller, not a payment.\n\n"
-                "Search for a product, then tap **Buy on Alba Express**. The seller confirms price, "
+                "Search for a product, then tap **Order on WhatsApp**. The seller confirms price, "
                 "delivery and payment."
             ),
             "products": [], "listing": None, "provider": "shop",

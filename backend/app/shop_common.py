@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from .models import BotProduct
+from .phone import whatsapp_url
 
 SITE_URL = "https://www.zimshopai.co.zw"
 MAX_RESULTS = 3
@@ -100,11 +101,29 @@ def money(price: str, currency: str | None) -> str:
     return cleaned if cleaned.startswith(("$", "US$", "ZWG")) else f"{symbol}{cleaned}"
 
 
-def wa_link(phone: str, product_name: str) -> str:
-    digits = re.sub(r"\D", "", phone or "")
-    if len(digits) < 9:
-        return ""
-    return f"https://wa.me/{digits}?text={quote(f'Hi I want {product_name}')}"
+def enquiry_text(*, name: str, product_id: str, price: str, quantity: int = 1, variant: str = "", link: str = "") -> str:
+    """The WhatsApp message for one product. It names the real product and price."""
+    lines = [
+        "Hello, I want to order this item from ZimShop AI:",
+        "",
+        f"Product: {name}",
+    ]
+    if product_id:
+        lines.append(f"Product ID: {product_id}")
+    if variant:
+        lines.append(f"Variant: {variant}")
+    lines.append(f"Price: {price}")
+    lines.append(f"Quantity: {quantity}")
+    if link:
+        lines.append(f"Link: {link}")
+    lines.append("")
+    lines.append("Please confirm availability, final price and delivery. Thank you.")
+    return "\n".join(lines)
+
+
+def wa_link(phone: str, product_name: str, *, product_id: str = "", price: str = "", link: str = "") -> str:
+    text = enquiry_text(name=product_name, product_id=product_id, price=price, link=link)
+    return whatsapp_url(phone, text)
 
 
 def make_card(
@@ -133,12 +152,12 @@ def make_card(
         "image_url": image_url,
         "stock": stock,
         "buy_url": buy_url,
-        "chat_url": wa_link(phone, name),
+        "chat_url": wa_link(phone, name, product_id=product_id, price=price, link=buy_url),
     }
 
 
 def catalog_buy_url(name: str) -> str:
-    return f"{SITE_URL}/alba-express/?q={quote(name)}"
+    return f"{SITE_URL}/?ask={quote('Show me ' + name)}"
 
 
 def cards_from_ids(session: Session, ids: list[str]) -> list[dict[str, Any]]:
