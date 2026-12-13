@@ -8,6 +8,7 @@ The API serves three things:
 import asyncio
 import logging
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -23,6 +24,7 @@ from .database import Base, SessionLocal, engine
 from .marketplace import UPLOAD_DIR, purge_expired_search_queries, router as marketplace_router
 from .product_link import router as product_link_router
 from .subscriptions import router as subscriptions_router
+from .workspaces import router as workspace_router
 
 production_mode = os.getenv("APP_ENV", "production").strip().casefold() == "production"
 logger = logging.getLogger(__name__)
@@ -54,6 +56,7 @@ app.include_router(assistant_router)
 app.include_router(marketplace_router)
 app.include_router(product_link_router)
 app.include_router(subscriptions_router)
+app.include_router(workspace_router)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="product-images")
 
 
@@ -69,6 +72,8 @@ def initialize_database() -> None:
         production_origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()]
         if not production_origins or any(not origin.startswith("https://") for origin in production_origins):
             raise RuntimeError("Production CORS_ORIGINS must contain only explicit HTTPS origins.")
+        if os.getenv("ALLOW_DEV_ORIGINS", "").strip().casefold() == "true":
+            raise RuntimeError("ALLOW_DEV_ORIGINS must be off in production.")
 
     Base.metadata.create_all(bind=engine)
     from .migrations import (
