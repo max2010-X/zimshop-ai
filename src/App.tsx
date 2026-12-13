@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, ArrowUpRight, Fingerprint, Menu, Paperclip, Square, Store, X } from "lucide-react";
+import { ArrowRight, ArrowUp, ArrowUpRight, Fingerprint, Menu, Paperclip, Square, X } from "lucide-react";
 import { apiBase, type ChatStatus } from "./api";
 import { MessageItem } from "./MessageItem";
 import { Sidebar } from "./Sidebar";
@@ -332,8 +332,8 @@ export default function App() {
             <span className="status-pill warn" title="Shop search and listings work. Add an AI key for open questions.">
               AI key not set
             </span>}
-          <a className="topbar-link" href="/alba-express/">
-            <Store size={15} /> <span className="topbar-link-label">Alba Express</span>
+          <a className="topbar-link" href="#/orders">
+            <span className="topbar-link-label">My Orders</span>
           </a>
         </header>
 
