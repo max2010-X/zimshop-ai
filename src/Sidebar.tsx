@@ -1,4 +1,6 @@
-import { Moon, PanelLeftClose, Plus, Store, Sun, Trash2 } from "lucide-react";
+import {
+  Moon, Package, PanelLeftClose, Plus, ReceiptText, ShoppingBag, Store, Sun, Trash2,
+} from "lucide-react";
 import { logo, relativeDay, type Conversation } from "./chat";
 
 type Props = {
@@ -11,10 +13,11 @@ type Props = {
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
   onToggleTheme: () => void;
+  onQuickAsk: (text: string) => void;
 };
 
 export function Sidebar({
-  open, conversations, activeId, theme, onClose, onNewChat, onSelect, onDelete, onToggleTheme,
+  open, conversations, activeId, theme, onClose, onNewChat, onSelect, onDelete, onToggleTheme, onQuickAsk,
 }: Props) {
   const groups = conversations.reduce<Record<string, Conversation[]>>((result, conversation) => {
     const label = relativeDay(conversation.updatedAt);
@@ -38,7 +41,22 @@ export function Sidebar({
         <Plus size={17} /><span>New chat</span>
       </button>
 
-      <nav className="history">
+      <nav className="side-nav" aria-label="Shop">
+        <button type="button" onClick={() => onQuickAsk("My shop")}>
+          <Store size={16} /><span>My Shop</span>
+        </button>
+        <button type="button" onClick={() => onQuickAsk("My products")}>
+          <Package size={16} /><span>My Products</span>
+        </button>
+        <button type="button" onClick={() => onQuickAsk("My orders")}>
+          <ReceiptText size={16} /><span>My Orders</span>
+        </button>
+        <a href="/alba-express/">
+          <ShoppingBag size={16} /><span>Alba Express</span>
+        </a>
+      </nav>
+
+      <nav className="history" aria-label="Chat history">
         {conversations.length === 0 && <p className="history-empty">Your chats will appear here.</p>}
         {Object.entries(groups).map(([label, items]) => (
           <div key={label} className="history-group">
@@ -59,9 +77,6 @@ export function Sidebar({
       </nav>
 
       <div className="sidebar-foot">
-        <a className="side-link" href="/alba-express/">
-          <Store size={16} /><span>Alba Express market</span>
-        </a>
         <button className="side-link" type="button" onClick={onToggleTheme}>
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
           <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
