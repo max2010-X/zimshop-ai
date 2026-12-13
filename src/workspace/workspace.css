@@ -39,6 +39,13 @@
 .ws-brand .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
 .ws-brand .brand-word { font-size: 16px; }
 
+@media (max-width: 420px) {
+  .ws-top { padding: 10px 12px; gap: 8px; }
+  .ws-back { padding: 8px 12px; font-size: 12.5px; gap: 6px; }
+  .ws-brand .brand-mark { width: 28px; height: 28px; }
+  .ws-brand .brand-word { font-size: 15px; }
+}
+
 .ws-heading { max-width: 1080px; margin: 0 auto; padding: 26px 14px 6px; }
 .ws-heading .eye { margin-bottom: 14px; }
 .ws-heading h1 {
@@ -434,15 +441,24 @@
 .order-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .order-head strong { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
 .order-head p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
-.ws .status-pill { text-transform: uppercase; letter-spacing: .08em; border: 1px solid var(--line); background: transparent; color: var(--muted); }
-.ws .status-pill.new { border-color: var(--lime); background: var(--accent-soft); color: var(--lime); }
+.ws .status-pill { text-transform: uppercase; letter-spacing: .08em; border: 1px solid var(--line); background: transparent; color: var(--muted); max-width: 48%; text-align: center; }
+.ws .status-pill.enquiry_sent { border-color: var(--lime); background: var(--accent-soft); color: var(--lime); }
+.ws .status-pill.awaiting_merchant { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
+.ws .status-pill.confirmed { border-color: #6c9dff; color: #9dc0f5; }
 .ws .status-pill.preparing { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
-.ws .status-pill.delivering { border-color: #6c9dff; color: #9dc0f5; }
-.ws .status-pill.delivered { border-color: var(--lime); color: var(--lime); }
+.ws .status-pill.ready { border-color: #6c9dff; color: #9dc0f5; }
+.ws .status-pill.completed { border-color: var(--lime); color: var(--lime); }
 .ws .status-pill.cancelled { border-color: var(--danger); color: var(--danger); }
-:root[data-theme="light"] .ws .status-pill.new,
-:root[data-theme="light"] .ws .status-pill.delivered { color: var(--accent); }
-:root[data-theme="light"] .ws .status-pill.delivering { color: #1a4d9c; }
+:root[data-theme="light"] .ws .status-pill.enquiry_sent,
+:root[data-theme="light"] .ws .status-pill.completed { color: var(--accent); }
+:root[data-theme="light"] .ws .status-pill.confirmed,
+:root[data-theme="light"] .ws .status-pill.ready { color: #1a4d9c; }
+
+.order-history { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.order-history summary { font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.order-history ul { margin: 8px 0 0; padding-left: 16px; }
+.order-history li { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.order-history b { color: var(--text); }
 
 .order-body { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
 .order-facts { min-width: 0; }
@@ -471,7 +487,11 @@
 
 @media (max-width: 639px) {
   .ws-tabs { border-radius: var(--r-sm); }
-  .ws-tabs button { flex: 0 0 auto; padding: 9px 12px; font-size: 12.5px; }
+  .ws-tabs { gap: 2px; }
+  .ws-tabs button { flex: 1 1 0; min-width: 0; padding: 9px 6px; font-size: 12px; gap: 4px; }
+  .ws-tabs .tab-count { font-size: 9.5px; padding: 0 4px; }
+  .ws .status-pill { font-size: 9.5px; letter-spacing: .06em; padding: 3px 7px; }
+  .order-head { flex-wrap: wrap; }
   .ws-product { grid-template-columns: 92px 1fr; gap: 10px; padding: 10px; }
   .ws-product-info h3 { font-size: 14px; }
   .ws-price { font-size: 16.5px; }
