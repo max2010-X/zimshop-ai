@@ -31,7 +31,7 @@ from .ai_providers import (
     provider_config,
 )
 from .database import SessionLocal
-from .marketplace import UPLOAD_DIR
+from .media import UPLOAD_DIR
 
 router = APIRouter(tags=["assistant"])
 logger = logging.getLogger(__name__)
