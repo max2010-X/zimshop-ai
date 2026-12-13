@@ -15,13 +15,12 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from .ai_fallbacks import cloudflare_reply, gemini_reply
 from .ai_providers import (
     NOT_CONFIGURED,
     SYSTEM_PROMPT,
     _openai_stream,
     ai_is_configured,
-    cloudflare_reply,
-    gemini_reply,
     provider_config,
 )
 
