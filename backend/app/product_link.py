@@ -35,7 +35,7 @@ def parse_product_id(value: str) -> UUID:
 
 
 def make_product_share_link(product_id: UUID | str, source: str = "tiktok") -> str:
-    return f"{PUBLIC_BASE_URL}/product/{product_id}?ref=shop&from={source}"
+    return f"{PUBLIC_BASE_URL}/product/{product_id}?from={source}"
 
 
 def handle_deep_link_product(product: dict[str, Any], seller_id: str, from_source: str) -> dict[str, Any]:
