@@ -14,8 +14,8 @@ type Tab = "overview" | "captions" | "ads" | "advisor" | "settings";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
-  { id: "captions", label: "TikTok Captions" },
-  { id: "ads", label: "Advertising" },
+  { id: "captions", label: "Captions" },
+  { id: "ads", label: "Ads" },
   { id: "advisor", label: "Advisor" },
   { id: "settings", label: "Settings" },
 ];
@@ -78,7 +78,9 @@ export function MyShop() {
 
   const stats = useMemo(() => {
     const now = Date.now();
-    const paid = orders.filter((order) => order.status !== "cancelled");
+    // Only orders the merchant confirmed count as sales. An enquiry is not a sale.
+    const paid = orders.filter((order) =>
+      ["confirmed", "preparing", "ready", "completed"].includes(order.status));
     const sum = (from: number) =>
       paid.filter((order) => new Date(order.created_at ?? 0).getTime() >= from)
         .reduce((total, order) => total + order.total, 0);
