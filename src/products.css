@@ -1,0 +1,131 @@
+/* Shop styles: sidebar sections, product cards and the photo chip. */
+
+.side-nav { display: flex; flex-direction: column; gap: 1px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.side-nav button, .side-nav a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.side-nav button:hover, .side-nav a:hover { background: var(--hover); }
+.side-nav svg { color: var(--muted); flex: 0 0 auto; }
+
+/* ---------- product cards ---------- */
+.product-grid { display: grid; gap: 10px; margin: 4px 0 12px; }
+.product-card {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.product-media {
+  flex: 0 0 92px;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--sidebar);
+  font-size: 26px;
+}
+.product-media img { width: 100%; height: 100%; object-fit: cover; }
+.product-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.product-info h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.product-price { margin: 0; color: var(--accent); font-size: 15px; font-weight: 700; }
+.product-meta { margin: 0; color: var(--muted); font-size: 12.5px; }
+.product-stock {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.product-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.product-buy, .product-chat, .product-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.product-buy { border-color: transparent; background: var(--accent); color: #fff; font-weight: 600; }
+.product-buy:hover { filter: brightness(1.08); }
+.product-chat:hover, .product-copy:hover { background: var(--hover); }
+.product-copy { color: var(--muted); }
+
+/* ---------- photo chip and attach button ---------- */
+.photo-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 760px;
+  margin: 0 auto 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sidebar);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.photo-chip img { width: 34px; height: 34px; object-fit: cover; border-radius: 7px; }
+.photo-chip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photo-chip button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.photo-chip button:hover { background: var(--hover); color: var(--text); }
+
+.attach {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.attach:hover { background: var(--hover); color: var(--text); }
+.attach:disabled { opacity: .45; cursor: default; }
+
+@media (max-width: 900px) {
+  .product-media { flex-basis: 74px; width: 74px; height: 74px; }
+  .product-actions { gap: 5px; }
+  .product-buy, .product-chat, .product-copy { padding: 6px 9px; font-size: 11.5px; }
+}
