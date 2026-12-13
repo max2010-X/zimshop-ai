@@ -33,17 +33,36 @@ export type WsProduct = {
   created_at: string | null;
 };
 
-export type OrderStatus = "new" | "preparing" | "delivering" | "delivered" | "cancelled";
+export type OrderStatus =
+  | "enquiry_sent"
+  | "awaiting_merchant"
+  | "confirmed"
+  | "preparing"
+  | "ready"
+  | "completed"
+  | "cancelled";
+
+export type OrderEvent = {
+  status: OrderStatus;
+  actor: "buyer" | "seller";
+  note: string;
+  at: string | null;
+};
 
 export type WsOrder = {
   id: string;
+  product_id: string | null;
   product_name: string;
   product_image: string | null;
   price: number;
   quantity: number;
+  variant: string;
   total: number;
   payment: string;
   status: OrderStatus;
+  product_link: string;
+  enquiry_message: string;
+  whatsapp_link: string;
   buyer_name: string;
   buyer_phone: string;
   buyer_town: string;
@@ -51,6 +70,7 @@ export type WsOrder = {
   seller_phone: string;
   rating: number | null;
   created_at: string | null;
+  history: OrderEvent[];
 };
 
 export type Caption = { kind: string; text: string };
@@ -116,12 +136,22 @@ export const bulkProducts = (items: Partial<WsProduct>[]) =>
 
 export const loadOrders = (role: "seller" | "buyer") =>
   request<WsOrder[]>(`/api/orders?role=${role}`);
-export const createOrder = (order: Record<string, unknown>) =>
+export type EnquiryInput = {
+  product_id: string;
+  quantity?: number;
+  variant?: string;
+  buyer_name?: string;
+  buyer_phone?: string;
+  buyer_town?: string;
+};
+
+// Starts a WhatsApp enquiry. The server builds the message and the merchant link.
+export const createOrder = (order: EnquiryInput) =>
   request<WsOrder>("/api/orders", { method: "POST", body: JSON.stringify(order) });
-export const setOrderStatus = (id: string, status: OrderStatus, rating?: number) =>
+export const setOrderStatus = (id: string, status: OrderStatus, options: { rating?: number; note?: string } = {}) =>
   request<WsOrder>(`/api/orders/${id}/status`, {
     method: "PATCH",
-    body: JSON.stringify({ status, rating }),
+    body: JSON.stringify({ status, ...options }),
   });
 
 export const makeCaptions = (product: string, price: string) =>

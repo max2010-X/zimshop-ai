@@ -9,7 +9,7 @@ export function ProductCard({ product, onOpen }: Props) {
   const [broken, setBroken] = useState(false);
 
   async function copyLink() {
-    const link = product.buy_url || `${window.location.origin}/alba-express/`;
+    const link = product.buy_url || window.location.origin;
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -36,16 +36,16 @@ export function ProductCard({ product, onOpen }: Props) {
         {product.stock && <span className="product-stock">{product.stock}</span>}
 
         <div className="product-actions">
-          {product.buy_url && (
-            <a className="product-buy" href={product.buy_url} target="_blank" rel="noopener noreferrer"
+          {product.chat_url && (
+            <a className="product-buy" href={product.chat_url} target="_blank" rel="noopener noreferrer"
               onClick={() => onOpen?.(product)}>
-              Buy on Alba Express <ExternalLink size={13} />
+              <MessageCircle size={13} /> Order on WhatsApp
             </a>
           )}
-          {product.chat_url && (
-            <a className="product-chat" href={product.chat_url} target="_blank" rel="noopener noreferrer"
+          {product.buy_url && (
+            <a className="product-chat" href={product.buy_url} target="_blank" rel="noopener noreferrer"
               onClick={() => onOpen?.(product)}>
-              <MessageCircle size={13} /> Chat with Seller
+              View product <ExternalLink size={13} />
             </a>
           )}
           <button type="button" className="product-copy" onClick={() => void copyLink()}>
