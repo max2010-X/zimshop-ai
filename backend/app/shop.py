@@ -62,13 +62,13 @@ def plan_turn(session: Session, body: Any, message: str) -> dict[str, Any] | Non
                 f"I didn't find it, but I can ask sellers in {place} for you. Want me to post it?\n\n"
                 "1. Search again with another name\n"
                 "2. Sell a product\n"
-                "3. Browse Alba Express"
+                "3. Show me what is selling"
             )
         lines = [f"I found {len(cards)} match(es)" + (f" near {town}" if town else "") + ":"]
         for number, card in enumerate(cards, start=1):
-            place = f" \u00b7 {card['town']}" if card["town"] else ""
-            lines.append(f"{number}. **{card['name']}** \u00b7 {card['price']}{place} \u00b7 {card['seller']}")
-        lines.append("\nWant me to order 1 for you, or show more? Tap **Buy on Alba Express**.")
+            place = f" · {card['town']}" if card["town"] else ""
+            lines.append(f"{number}. **{card['name']}** · {card['price']}{place} · {card['seller']}")
+        lines.append("\nTap **Order on WhatsApp** to message the seller. The seller confirms the price and delivery.")
         return {"text": "\n".join(lines), "products": cards, "listing": None, "provider": "shop"}
 
     return None

@@ -7,9 +7,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import BotProduct, MarketplaceBusiness, MarketplaceProduct
+from .models import BotProduct, ShopProduct, ShopProfile
 from .shop_common import (
     MAX_LISTINGS,
+    SITE_URL,
     MAX_RESULTS,
     PRODUCT_HINTS,
     SEARCH_VERBS,
@@ -23,46 +24,53 @@ from .shop_common import (
 )
 
 
-def marketplace_cards(session: Session, terms: list[str], town: str, budget: Decimal | None) -> list[dict[str, Any]]:
+def shop_cards(session: Session, terms: list[str], town: str, budget: Decimal | None) -> list[dict[str, Any]]:
+    """Live products from real shops. Prices and stock come from the database."""
     rows = session.execute(
-        select(MarketplaceProduct, MarketplaceBusiness)
-        .join(MarketplaceBusiness, MarketplaceProduct.business_id == MarketplaceBusiness.id)
-        .where(MarketplaceProduct.active.is_(True), MarketplaceBusiness.active.is_(True))
-        .order_by(MarketplaceProduct.created_at.desc())
+        select(ShopProduct, ShopProfile)
+        .join(ShopProfile, ShopProfile.client_id == ShopProduct.client_id)
+        .where(ShopProduct.status == "live")
+        .order_by(ShopProduct.created_at.desc())
         .limit(MAX_LISTINGS)
     ).all()
 
     scored: list[tuple[int, bool, dict[str, Any]]] = []
-    for product, business in rows:
+    for product, shop in rows:
         try:
             price = Decimal(str(product.price))
-        except InvalidOperation:
+        except (InvalidOperation, TypeError):
             continue
         if budget is not None and price > budget:
             continue
         name_words = set(words_of(product.name))
-        text_words = set(words_of(f"{product.name} {product.description or ''}"))
+        text_words = set(words_of(f"{product.name} {product.category} {product.description or ''}"))
         hits = sum(5 for word in terms if word in name_words)
         hits += sum(2 for word in terms if word in text_words)
         if not hits:
             continue
-        local = bool(town) and town.casefold() in business.location.casefold()
+        place = product.town or shop.town
+        local = bool(town) and town.casefold() in f" {place} ".casefold()
         if local:
             hits += 4
-        card = make_card(
-            product_id=str(product.id),
-            source="marketplace",
-            name=product.name,
-            price=str(price),
-            currency=product.currency,
-            town=business.location,
-            seller=business.business_name,
-            phone=business.phone_number,
-            image_url=product.image_url,
-            stock="In stock" if product.in_stock else "Confirm stock",
-            buy_url=f"https://www.zimshopai.co.zw/product/{product.id}?ref={business.id}",
-        )
-        scored.append((hits, local, card))
+        photos = [str(item) for item in (product.photos or [])]
+        stock = int(product.stock or 0)
+        scored.append((
+            hits,
+            local,
+            make_card(
+                product_id=str(product.id),
+                source="shop",
+                name=product.name,
+                price=f"{price:.2f}",
+                currency="USD",
+                town=place,
+                seller=shop.shop_name,
+                phone=shop.phone,
+                image_url=photos[0] if photos else None,
+                stock=f"{stock} in stock" if stock > 0 else "Confirm stock",
+                buy_url=f"{SITE_URL}/product/{product.id}?ref={product.client_id}",
+            ),
+        ))
     scored.sort(key=lambda item: (not item[1], -item[0]))
     return [card for _, _, card in scored]
 
@@ -117,7 +125,7 @@ def search(session: Session, text: str) -> list[dict[str, Any]]:
     ]
     if not terms:
         return []
-    cards = marketplace_cards(session, terms, town, budget) + catalog_cards(session, terms, town, budget)
+    cards = shop_cards(session, terms, town, budget) + catalog_cards(session, terms, town, budget)
     return cards[:MAX_RESULTS]
 
 
