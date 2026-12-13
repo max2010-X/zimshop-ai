@@ -8,7 +8,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import BotProduct, MarketplaceBusiness, MarketplaceProduct
-from .product_link import compact_product_id
 from .shop_common import (
     MAX_LISTINGS,
     MAX_RESULTS,
@@ -61,10 +60,7 @@ def marketplace_cards(session: Session, terms: list[str], town: str, budget: Dec
             phone=business.phone_number,
             image_url=product.image_url,
             stock="In stock" if product.in_stock else "Confirm stock",
-            buy_url=(
-                f"https://www.zimshopai.co.zw/alba-express/?p={compact_product_id(product.id)}"
-                f"&from=chat&ref={business.id}"
-            ),
+            buy_url=f"https://www.zimshopai.co.zw/product/{product.id}?ref={business.id}",
         )
         scored.append((hits, local, card))
     scored.sort(key=lambda item: (not item[1], -item[0]))
