@@ -1,0 +1,3 @@
+/* The chat topbar hides its status pill on small screens. Order status pills
+   must stay visible, so they opt back in here. */
+.ws .status-pill { display: inline-flex; align-items: center; }
