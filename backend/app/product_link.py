@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -89,6 +90,25 @@ def get_product_link(
             "ref": str(ref) if ref else str(seller.id)}
 
 
+@router.get("/product/{product_id}")
+def product_page(
+    product_id: str,
+    ref: UUID | None = None,
+    from_source: str | None = Query(default=None, alias="from"),
+    session: Session = Depends(get_session),
+) -> RedirectResponse:
+    """Short public product link: /product/{id}?ref={seller_id}.
+
+    It records the click and sends the visitor to the live Alba Express page,
+    which is where the product is actually shown and ordered.
+    """
+    data = get_product_link(product_id, ref=ref, from_source=from_source, session=session)
+    target = f"/alba-express/?p={compact_product_id(data['id'])}&from={data['from_source']}"
+    if data.get("seller_id"):
+        target += f"&ref={data['seller_id']}"
+    return RedirectResponse(target, status_code=307)
+
+
 @router.get("/api/v1/marketplace/seller/share-analytics")
 def seller_share_analytics(request: Request, session: Session = Depends(get_session)) -> list[dict[str, Any]]:
     _, business = _get_seller(request, session)
@@ -104,4 +124,3 @@ def seller_share_analytics(request: Request, session: Session = Depends(get_sess
     return [{"product_id": str(product_id), "product_name": names.get(str(product_id), "Product"),
              "from_source": source, "clicks": clicks}
             for product_id, source, clicks in rows]
-
