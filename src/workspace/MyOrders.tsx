@@ -1,60 +1,93 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check, Loader2, MessageCircle, PackageCheck, RotateCcw, Star, Truck, X, CircleDot,
+  Check, CircleDot, Loader2, MessageCircle, PackageCheck, Star, Truck, X,
 } from "lucide-react";
 import { loadOrders as loadChatOrders } from "../chat";
 import { WorkspaceShell } from "./Shell";
 import {
-  absolute, createOrder, loadOrders, money, setOrderStatus, waLink, when,
+  absolute, loadOrders, money, setOrderStatus, waLink, when,
   type OrderStatus, type WsOrder,
 } from "./api";
 
 type Role = "seller" | "buyer";
+type Tab = { id: string; label: string };
 
-const SELLER_TABS: { id: OrderStatus; label: string }[] = [
-  { id: "new", label: "New" },
-  { id: "preparing", label: "Preparing" },
-  { id: "delivering", label: "Delivering" },
-  { id: "delivered", label: "Delivered" },
+const SELLER_TABS: Tab[] = [
+  { id: "enquiries", label: "Enquiries" },
+  { id: "active", label: "Active" },
+  { id: "completed", label: "Done" },
   { id: "cancelled", label: "Cancelled" },
 ];
 
-const BUYER_TABS: { id: "current" | "delivered" | "cancelled"; label: string }[] = [
+const BUYER_TABS: Tab[] = [
   { id: "current", label: "Current" },
-  { id: "delivered", label: "Delivered" },
+  { id: "completed", label: "Done" },
   { id: "cancelled", label: "Cancelled" },
 ];
+
+const SELLER_GROUPS: Record<string, OrderStatus[]> = {
+  enquiries: ["enquiry_sent", "awaiting_merchant"],
+  active: ["confirmed", "preparing", "ready"],
+  completed: ["completed"],
+  cancelled: ["cancelled"],
+};
+
+const BUYER_GROUPS: Record<string, OrderStatus[]> = {
+  current: ["enquiry_sent", "awaiting_merchant", "confirmed", "preparing", "ready"],
+  completed: ["completed"],
+  cancelled: ["cancelled"],
+};
 
 const STEPS: { id: OrderStatus; label: string }[] = [
-  { id: "new", label: "Ordered" },
-  { id: "preparing", label: "Preparing" },
-  { id: "delivering", label: "On Way" },
-  { id: "delivered", label: "Delivered" },
+  { id: "enquiry_sent", label: "Sent" },
+  { id: "confirmed", label: "Confirmed" },
+  { id: "preparing", label: "Making" },
+  { id: "ready", label: "Ready" },
+  { id: "completed", label: "Done" },
 ];
 
+const LABELS: Record<OrderStatus, string> = {
+  enquiry_sent: "Enquiry sent",
+  awaiting_merchant: "Waiting for seller",
+  confirmed: "Confirmed",
+  preparing: "Preparing",
+  ready: "Ready",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
 function fromChatOrders(): WsOrder[] {
-  return loadChatOrders().map((order) => ({
-    id: `chat-${order.id}`,
-    product_name: order.name,
-    product_image: null,
-    price: Number(String(order.price).replace(/[^0-9.]/g, "")) || 0,
-    quantity: 1,
-    total: Number(String(order.price).replace(/[^0-9.]/g, "")) || 0,
-    payment: "EcoCash",
-    status: "new",
-    buyer_name: "",
-    buyer_phone: "",
-    buyer_town: order.town || "",
-    shop_name: order.seller || "",
-    seller_phone: "",
-    rating: null,
-    created_at: new Date(order.at).toISOString(),
-  }));
+  return loadChatOrders().map((order) => {
+    const price = Number(String(order.price).replace(/[^0-9.]/g, "")) || 0;
+    return {
+      id: `chat-${order.id}`,
+      product_id: null,
+      product_name: order.name,
+      product_image: null,
+      price,
+      quantity: 1,
+      variant: "",
+      total: price,
+      payment: "WhatsApp",
+      status: "enquiry_sent" as OrderStatus,
+      product_link: "",
+      enquiry_message: "",
+      whatsapp_link: "",
+      buyer_name: "",
+      buyer_phone: "",
+      buyer_town: order.town || "",
+      shop_name: order.seller || "",
+      seller_phone: "",
+      rating: null,
+      created_at: new Date(order.at).toISOString(),
+      history: [],
+    };
+  });
 }
 
 export function MyOrders() {
   const [role, setRole] = useState<Role>("seller");
-  const [tab, setTab] = useState<string>("new");
+  const [tab, setTab] = useState<string>("enquiries");
   const [orders, setOrders] = useState<WsOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -75,7 +108,7 @@ export function MyOrders() {
 
   function switchRole(next: Role) {
     setRole(next);
-    setTab(next === "seller" ? "new" : "current");
+    setTab(next === "seller" ? "enquiries" : "current");
     setError("");
   }
 
@@ -86,21 +119,22 @@ export function MyOrders() {
   }, [orders]);
 
   const shown = useMemo(() => {
-    if (role === "seller") return orders.filter((order) => order.status === tab);
-    if (tab === "current") return orders.filter((order) => ["new", "preparing", "delivering"].includes(order.status));
-    return orders.filter((order) => order.status === (tab as OrderStatus));
+    const groups = role === "seller" ? SELLER_GROUPS : BUYER_GROUPS;
+    const wanted = groups[tab] ?? [];
+    return orders.filter((order) => wanted.includes(order.status));
   }, [orders, role, tab]);
 
-  async function change(order: WsOrder, status: OrderStatus) {
+  async function change(order: WsOrder, status: OrderStatus, note = "") {
     if (order.id.startsWith("chat-")) {
-      setError("This is a chat enquiry. Open the chat with the seller to confirm it.");
+      setError("This enquiry came from the chat. Open the chat to confirm it with the seller.");
       return;
     }
     try {
-      const next = await setOrderStatus(order.id, status);
+      const next = await setOrderStatus(order.id, status, { note });
       setOrders((current) => current.map((item) => (item.id === next.id ? next : item)));
-      setNotice(`Order ${status}.`);
-      window.setTimeout(() => setNotice(""), 1600);
+      setNotice(`${order.product_name || "Order"}: ${LABELS[status]}.`);
+      window.setTimeout(() => setNotice(""), 1800);
+      setError("");
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Could not change the order.");
     }
@@ -109,40 +143,17 @@ export function MyOrders() {
   async function rate(order: WsOrder, value: number) {
     if (order.id.startsWith("chat-")) return;
     try {
-      const next = await setOrderStatus(order.id, "delivered", value);
+      const next = await setOrderStatus(order.id, "completed", { rating: value, note: `Buyer rated ${value} of 5.` });
       setOrders((current) => current.map((item) => (item.id === next.id ? next : item)));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Could not save the rating.");
     }
   }
 
-  async function reorder(order: WsOrder) {
-    try {
-      const next = await createOrder({
-        product_name: order.product_name,
-        product_image: order.product_image,
-        price: order.price,
-        quantity: order.quantity,
-        payment: order.payment,
-        buyer_name: order.buyer_name,
-        buyer_phone: order.buyer_phone,
-        buyer_town: order.buyer_town,
-        shop_name: order.shop_name,
-        seller_phone: order.seller_phone,
-        seller_client_id: "",
-      });
-      setOrders((current) => [next, ...current]);
-      setTab("current");
-      setNotice("Order sent again.");
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Could not send the order again.");
-    }
-  }
-
   const tabs = role === "seller" ? SELLER_TABS : BUYER_TABS;
 
   return (
-    <WorkspaceShell title="My Orders" subtitle="Follow every order from start to finish.">
+    <WorkspaceShell title="My Orders" subtitle="WhatsApp enquiries from first message to done.">
       <div className="ws-body">
         <div className="role-toggle">
           <button type="button" className={role === "seller" ? "active" : ""} onClick={() => switchRole("seller")}>
@@ -154,12 +165,16 @@ export function MyOrders() {
         </div>
 
         <nav className="ws-tabs" aria-label="Order tabs">
-          {tabs.map((item) => (
-            <button key={item.id} type="button" className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>
-              {item.label}
-              {role === "seller" && counts[item.id] ? <span className="tab-count">{counts[item.id]}</span> : null}
-            </button>
-          ))}
+          {tabs.map((item) => {
+            const group = (role === "seller" ? SELLER_GROUPS : BUYER_GROUPS)[item.id] ?? [];
+            const count = group.reduce((total, status) => total + (counts[status] ?? 0), 0);
+            return (
+              <button key={item.id} type="button" className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>
+                {item.label}
+                {count ? <span className="tab-count">{count}</span> : null}
+              </button>
+            );
+          })}
         </nav>
 
         {error && <p className="ws-error">{error}</p>}
@@ -172,129 +187,179 @@ export function MyOrders() {
             <PackageCheck size={26} />
             <h3>No orders here</h3>
             <p>{role === "seller"
-              ? "When a buyer sends an order it lands in New."
-              : "Search for a product in chat, then tap Buy on Alba Express."}</p>
+              ? "When a buyer sends a WhatsApp enquiry it lands in Enquiries."
+              : "Search for a product in chat, then tap Order on WhatsApp."}</p>
             <a className="ws-button" href="#/">Open chat</a>
           </div>
         ) : (
           <div className="order-list">
-            {shown.map((order) => (
-              <article key={order.id} className="order-card">
-                <header className="order-head">
-                  <div>
-                    <strong>{order.product_name || "Product"}</strong>
-                    <p className="ws-meta">#{order.id.slice(0, 8).toUpperCase()} · {when(order.created_at)}</p>
-                  </div>
-                  <span className={`status-pill ${order.status}`}>{order.status}</span>
-                </header>
+            {shown.map((order) => {
+              const stepIndex = STEPS.findIndex((step) => step.id === order.status);
+              const sellerWhatsApp = order.whatsapp_link
+                || (order.seller_phone ? waLink(order.seller_phone, order.enquiry_message || `Hi, about my order ${order.product_name}`) : "")
+                || (order.buyer_phone ? waLink(order.buyer_phone, `Hi ${order.buyer_name || ""}, about your order ${order.product_name}`) : "");
+              return (
+                <article key={order.id} className="order-card">
+                  <header className="order-head">
+                    <div>
+                      <strong>{order.product_name || "Product"}</strong>
+                      <p className="ws-meta">
+                        #{order.id.slice(0, 8).toUpperCase()} · {when(order.created_at)}
+                        {order.variant ? ` · ${order.variant}` : ""}
+                      </p>
+                    </div>
+                    <span className={`status-pill ${order.status}`}>{LABELS[order.status]}</span>
+                  </header>
 
-                <div className="order-body">
-                  <div className="mini-photo">
-                    {order.product_image ? <img src={absolute(order.product_image)} alt="" /> : <span>🛍️</span>}
+                  <div className="order-body">
+                    <div className="mini-photo">
+                      {order.product_image ? <img src={absolute(order.product_image)} alt="" /> : <span>🛍️</span>}
+                    </div>
+                    <div className="order-facts">
+                      {role === "seller" ? (
+                        <>
+                          <p><b>{order.buyer_name || "Buyer"}</b></p>
+                          <p>{[order.buyer_phone, order.buyer_town].filter(Boolean).join(" · ") || "Contact in WhatsApp"}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p><b>{order.shop_name || "Seller"}</b></p>
+                          <p>{order.seller_phone || "Phone in WhatsApp"}</p>
+                        </>
+                      )}
+                      <p>Qty {order.quantity} · <b>{money(order.total)}</b></p>
+                    </div>
                   </div>
-                  <div className="order-facts">
+
+                  {order.status !== "cancelled" && role === "buyer" && (
+                    <div className="progress">
+                      {STEPS.map((step) => {
+                        const spot = STEPS.findIndex((item) => item.id === step.id);
+                        return (
+                          <div key={step.id} className={`progress-step ${spot <= stepIndex ? "done" : ""}`}>
+                            <span>{spot <= stepIndex ? <Check size={11} /> : <CircleDot size={11} />}</span>
+                            <small>{step.label}</small>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {order.status === "completed" && order.rating ? (
+                    <p className="ws-meta">Buyer rated {order.rating} of 5.</p>
+                  ) : null}
+
+                  {role === "buyer" && order.status === "completed" && (
+                    <div className="rate-row">
+                      <span>Rate:</span>
+                      {[1, 2, 3, 4, 5].map((value) => (
+                        <button key={value} type="button" aria-label={`Rate ${value}`}
+                          className={(order.rating ?? 0) >= value ? "on" : ""}
+                          onClick={() => void rate(order, value)}>
+                          <Star size={15} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="ws-actions wrap">
                     {role === "seller" ? (
                       <>
-                        <p><b>{order.buyer_name || "Buyer"}</b></p>
-                        <p>{[order.buyer_phone, order.buyer_town].filter(Boolean).join(" · ") || "Contact in chat"}</p>
+                        {order.status === "enquiry_sent" && (
+                          <button type="button" className="ws-button small"
+                            onClick={() => void change(order, "awaiting_merchant", "Seller has seen the enquiry.")}>
+                            <Check size={13} /> Seen
+                          </button>
+                        )}
+                        {(order.status === "enquiry_sent" || order.status === "awaiting_merchant") && (
+                          <button type="button" className="ws-button small"
+                            onClick={() => void change(order, "confirmed", "Seller confirmed the order in WhatsApp.")}>
+                            <Check size={13} /> Confirm
+                          </button>
+                        )}
+                        {order.status === "confirmed" && (
+                          <button type="button" className="ws-button small"
+                            onClick={() => void change(order, "preparing", "Seller started preparing the order.")}>
+                            <PackageCheck size={13} /> Start
+                          </button>
+                        )}
+                        {order.status === "preparing" && (
+                          <button type="button" className="ws-button small"
+                            onClick={() => void change(order, "ready", "Ready for collection or dispatch.")}>
+                            <Truck size={13} /> Ready
+                          </button>
+                        )}
+                        {order.status === "ready" && (
+                          <button type="button" className="ws-button small"
+                            onClick={() => void change(order, "completed", "Order completed.")}>
+                            <Check size={13} /> Complete
+                          </button>
+                        )}
+                        {["enquiry_sent", "awaiting_merchant", "confirmed", "preparing", "ready"].includes(order.status) && (
+                          <button type="button" className="ws-button ghost small danger"
+                            onClick={() => void change(order, "cancelled", "Seller cancelled the order.")}>
+                            <X size={13} /> Cancel
+                          </button>
+                        )}
+                        {sellerWhatsApp ? (
+                          <a className="ws-button ghost small" href={sellerWhatsApp}
+                            target="_blank" rel="noopener noreferrer">
+                            <MessageCircle size={13} /> Chat Buyer
+                          </a>
+                        ) : null}
                       </>
                     ) : (
                       <>
-                        <p><b>{order.shop_name || "Seller"}</b></p>
-                        <p>{order.payment} · {order.seller_phone || "Phone in chat"}</p>
+                        {order.status === "enquiry_sent" && !order.id.startsWith("chat-") && (
+                          <button type="button" className="ws-button small"
+                            onClick={() => void change(order, "awaiting_merchant", "Buyer sent the WhatsApp message.")}>
+                            <MessageCircle size={13} /> I messaged the seller
+                          </button>
+                        )}
+                        {order.status === "ready" && (
+                          <button type="button" className="ws-button small"
+                            onClick={() => void change(order, "completed", "Buyer received the order.")}>
+                            <Check size={13} /> Item received
+                          </button>
+                        )}
+                        {["enquiry_sent", "awaiting_merchant"].includes(order.status) && !order.id.startsWith("chat-") && (
+                          <button type="button" className="ws-button ghost small danger"
+                            onClick={() => void change(order, "cancelled", "Buyer cancelled the enquiry.")}>
+                            <X size={13} /> Cancel
+                          </button>
+                        )}
+                        {sellerWhatsApp ? (
+                          <a className="ws-button ghost small" href={sellerWhatsApp}
+                            target="_blank" rel="noopener noreferrer">
+                            <MessageCircle size={13} /> WhatsApp seller
+                          </a>
+                        ) : null}
+                        {order.product_link && (
+                          <a className="ws-button ghost small" href={order.product_link}
+                            target="_blank" rel="noopener noreferrer">
+                            <Truck size={13} /> Product page
+                          </a>
+                        )}
                       </>
                     )}
-                    <p>Qty {order.quantity} · <b>{money(order.total)}</b></p>
                   </div>
-                </div>
 
-                {role === "buyer" && order.status !== "cancelled" && (
-                  <div className="progress">
-                    {STEPS.map((step) => {
-                      const index = STEPS.findIndex((item) => item.id === order.status);
-                      const spot = STEPS.findIndex((item) => item.id === step.id);
-                      return (
-                        <div key={step.id} className={`progress-step ${spot <= index ? "done" : ""}`}>
-                          <span>{spot <= index ? <Check size={11} /> : <CircleDot size={11} />}</span>
-                          <small>{step.label}</small>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {role === "buyer" && order.status === "delivered" && (
-                  <div className="rate-row">
-                    <span>Rate:</span>
-                    {[1, 2, 3, 4, 5].map((value) => (
-                      <button key={value} type="button" aria-label={`Rate ${value}`}
-                        className={(order.rating ?? 0) >= value ? "on" : ""}
-                        onClick={() => void rate(order, value)}>
-                        <Star size={15} />
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <div className="ws-actions wrap">
-                  {role === "seller" ? (
-                    <>
-                      {order.status === "new" && (
-                        <button type="button" className="ws-button small" onClick={() => void change(order, "preparing")}>
-                          <Check size={13} /> Accept
-                        </button>
-                      )}
-                      {order.status === "new" && (
-                        <button type="button" className="ws-button ghost small danger" onClick={() => void change(order, "cancelled")}>
-                          <X size={13} /> Reject
-                        </button>
-                      )}
-                      {order.status === "preparing" && (
-                        <button type="button" className="ws-button small" onClick={() => void change(order, "delivering")}>
-                          <Truck size={13} /> Delivering
-                        </button>
-                      )}
-                      {order.status === "delivering" && (
-                        <button type="button" className="ws-button small" onClick={() => void change(order, "delivered")}>
-                          <PackageCheck size={13} /> Delivered
-                        </button>
-                      )}
-                      {order.buyer_phone ? (
-                        <a className="ws-button ghost small" href={waLink(order.buyer_phone, `Hi ${order.buyer_name || ""}, about your order ${order.product_name}`) || "#"}
-                          target="_blank" rel="noopener noreferrer">
-                          <MessageCircle size={13} /> Chat Buyer
-                        </a>
-                      ) : (
-                        <a className="ws-button ghost small" href="#/"><MessageCircle size={13} /> Chat</a>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <button type="button" className="ws-button ghost small"
-                        onClick={() => setNotice(`This order is ${order.status}. ${STEPS.map((step) => step.label).join(" > ")}`)}>
-                        <Truck size={13} /> Track
-                      </button>
-                      {order.seller_phone && (
-                        <a className="ws-button ghost small" href={waLink(order.seller_phone, `Hi, about my order ${order.product_name}`) || "#"}
-                          target="_blank" rel="noopener noreferrer">
-                          <MessageCircle size={13} /> Chat Seller
-                        </a>
-                      )}
-                      {order.status === "new" && !order.id.startsWith("chat-") && (
-                        <button type="button" className="ws-button ghost small danger" onClick={() => void change(order, "cancelled")}>
-                          <X size={13} /> Cancel
-                        </button>
-                      )}
-                      {order.status !== "cancelled" && (
-                        <button type="button" className="ws-button ghost small" onClick={() => void reorder(order)}>
-                          <RotateCcw size={13} /> Reorder
-                        </button>
-                      )}
-                    </>
+                  {order.history.length > 0 && (
+                    <details className="order-history">
+                      <summary>History ({order.history.length})</summary>
+                      <ul>
+                        {order.history.map((event, index) => (
+                          <li key={index}>
+                            <b>{LABELS[event.status]}</b> · {event.actor} · {when(event.at)}
+                            {event.note ? ` · ${event.note}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </div>
