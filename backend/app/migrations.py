@@ -72,57 +72,34 @@ def migrate_sms_schema(engine: Engine) -> None:
                 )
 
 
-def migrate_subscription_schema(engine: Engine) -> None:
+def migrate_orders_schema(engine: Engine) -> None:
+    """Add the WhatsApp enquiry columns to orders made before this change."""
     inspector = inspect(engine)
-    if not inspector.has_table("subscriptions"):
+    if not inspector.has_table("shop_orders"):
         return
-    columns = {column["name"] for column in inspector.get_columns("subscriptions")}
+    columns = {column["name"] for column in inspector.get_columns("shop_orders")}
     with engine.begin() as connection:
-        if "trial_started_at" not in columns:
+        if "variant" not in columns:
             connection.exec_driver_sql(
-                "ALTER TABLE subscriptions ADD COLUMN trial_started_at TIMESTAMP WITH TIME ZONE"
+                "ALTER TABLE shop_orders ADD COLUMN variant VARCHAR(60) NOT NULL DEFAULT ''"
             )
-        if "trial_ends_at" not in columns:
+        if "product_link" not in columns:
             connection.exec_driver_sql(
-                "ALTER TABLE subscriptions ADD COLUMN trial_ends_at TIMESTAMP WITH TIME ZONE"
+                "ALTER TABLE shop_orders ADD COLUMN product_link VARCHAR(500) NOT NULL DEFAULT ''"
             )
-
-
-def migrate_marketplace_terms_schema(engine: Engine) -> None:
-    inspector = inspect(engine)
+        if "merchant_phone" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE shop_orders ADD COLUMN merchant_phone VARCHAR(40) NOT NULL DEFAULT ''"
+            )
+        if "enquiry_message" not in columns:
+            connection.exec_driver_sql(
+                "ALTER TABLE shop_orders ADD COLUMN enquiry_message TEXT NOT NULL DEFAULT ''"
+            )
+    # Old orders become WhatsApp enquiries so the new statuses fit them.
     with engine.begin() as connection:
-        if inspector.has_table("users"):
-            columns = {column["name"] for column in inspector.get_columns("users")}
-            if "terms_accepted_at" not in columns:
-                connection.exec_driver_sql(
-                    "ALTER TABLE users ADD COLUMN terms_accepted_at TIMESTAMP WITH TIME ZONE"
-                )
-            if "terms_version" not in columns:
-                connection.exec_driver_sql(
-                    "ALTER TABLE users ADD COLUMN terms_version VARCHAR(20)"
-                )
-        if inspector.has_table("marketplace_businesses"):
-            columns = {column["name"] for column in inspector.get_columns("marketplace_businesses")}
-            if "physical_address" not in columns:
-                connection.exec_driver_sql(
-                    "ALTER TABLE marketplace_businesses ADD COLUMN physical_address TEXT NOT NULL DEFAULT ''"
-                )
-            if "legal_status" not in columns:
-                connection.exec_driver_sql(
-                    "ALTER TABLE marketplace_businesses ADD COLUMN legal_status VARCHAR(30) NOT NULL DEFAULT 'individual'"
-                )
-            if "registration_details" not in columns:
-                connection.exec_driver_sql(
-                    "ALTER TABLE marketplace_businesses ADD COLUMN registration_details VARCHAR(200) NOT NULL DEFAULT ''"
-                )
-        if inspector.has_table("marketplace_products") and engine.dialect.name == "postgresql":
-            columns = {column["name"]: column for column in inspector.get_columns("marketplace_products")}
-            condition_column = columns.get("condition")
-            current_length = getattr(condition_column["type"], "length", None) if condition_column else None
-            if current_length is not None and current_length < 20:
-                connection.exec_driver_sql(
-                    "ALTER TABLE marketplace_products ALTER COLUMN condition TYPE VARCHAR(20)"
-                )
+        connection.exec_driver_sql("UPDATE shop_orders SET status = 'enquiry_sent' WHERE status = 'new'")
+        connection.exec_driver_sql("UPDATE shop_orders SET status = 'ready' WHERE status = 'delivering'")
+        connection.exec_driver_sql("UPDATE shop_orders SET status = 'completed' WHERE status = 'delivered'")
 
 
 def migrate_bot_product_image_schema(engine: Engine) -> None:
