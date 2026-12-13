@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, ArrowUpRight, Fingerprint, Menu, Paperclip, Square, Store, X } from "lucide-react";
+import { ArrowRight, ArrowUp, ArrowUpRight, Fingerprint, Menu, Paperclip, Square, Store, X } from "lucide-react";
 import { apiBase, type ChatStatus } from "./api";
 import { MessageItem } from "./MessageItem";
 import { Sidebar } from "./Sidebar";
@@ -340,15 +340,24 @@ export default function App() {
         <div className="thread">
           {!active || active.messages.length === 0 ? (
             <section className="empty">
-              <p className="eye">Real shops. Real stock.</p>
-              <h1 className="display">Find it. Sell it.<br /><span className="lime">Get paid.</span></h1>
+              <p className="eye">Real people. Real shops. Real stock.</p>
+              <h1 className="display">Find it.<br />Sell it.<br /><span className="lime">Get paid.</span></h1>
               <p className="empty-lead">
-                Ask in plain words. Get real prices, real shops and real stock in Zimbabwe.
+                Ask in plain words. Get real prices from real shops in Zimbabwe. <span className="lime">No forms. Just talk.</span>
               </p>
               <p className="empty-copy">
                 Search what buyers want, list your own products in minutes, and run every order from one place.
-                No forms to learn. Just talk.
               </p>
+              <div className="hero-actions">
+                <button className="btn" type="button" onClick={() => void send("I want to buy")}>
+                  <span>I want to buy</span>
+                  <ArrowUpRight size={18} />
+                </button>
+                <button className="btn ghost" type="button" onClick={() => void send("I want to sell")}>
+                  <span>I want to sell</span>
+                  <ArrowRight size={18} />
+                </button>
+              </div>
               <div className="suggestions">
                 {suggestions.map((suggestion) => (
                   <button key={suggestion} type="button" onClick={() => void send(suggestion)}>
