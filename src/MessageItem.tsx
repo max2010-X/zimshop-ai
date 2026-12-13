@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
-import { logo, type Message, type Product } from "./chat";
+import { Check, Copy, Fingerprint } from "lucide-react";
+import type { Message, Product } from "./chat";
 import { ProductCard } from "./ProductCard";
 import { renderMarkdown } from "./markdown";
 
@@ -32,11 +32,14 @@ export function MessageItem({ message, onProductOpen }: Props) {
 
   return (
     <article className={`message assistant ${message.error ? "has-error" : ""}`}>
-      <img src={logo} alt="" className="message-avatar" />
+      <span className={`brand-mark message-avatar ${showTyping ? "thinking" : ""}`} aria-hidden="true">
+        <Fingerprint size={18} strokeWidth={2.5} />
+      </span>
       <div className="message-body">
         {showTyping ? (
-          <div className="typing" aria-label="Thinking">
-            <span /><span /><span />
+          <div className="typing" role="status" aria-label="ZimShop AI is thinking">
+            <span className="typing-label">Thinking</span>
+            <span className="typing-dots"><i /><i /><i /></span>
           </div>
         ) : (
           <>

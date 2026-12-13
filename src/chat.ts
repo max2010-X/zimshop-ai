@@ -39,7 +39,6 @@ export const STORAGE_KEY = "zimshop.chat.v2";
 export const THEME_KEY = "zimshop.theme";
 export const SHOP_KEY = "zimshop.shop.products.v1";
 export const ORDERS_KEY = "zimshop.orders.v1";
-export const logo = "/ZimShop-sticker.png";
 
 export const suggestions = [
   "Laptop Masvingo under $200",
