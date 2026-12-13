@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Check, Copy, Fingerprint, Loader2, Megaphone, Pencil, Send, Sparkles, Star, TrendingUp,
-  Wallet, ExternalLink, Share2,
+  ExternalLink, Share2,
 } from "lucide-react";
 import { WorkspaceShell } from "./Shell";
 import { copyText, openShare, tiktokShare, whatsappShare } from "./share";
