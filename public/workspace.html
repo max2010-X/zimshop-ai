@@ -16,17 +16,17 @@
 </head>
 <body>
   <main>
-    <h1>Seller accounts are closed</h1>
-    <p>The seller workspace has been removed. You can still browse Alba Express, or ask ZimShop AI about selling.</p>
-    <a href="/?ask=How%20do%20I%20start%20selling%20on%20Alba%20Express%3F">Open ZimShop AI</a>
+    <h1>Your shop lives in ZimShop AI</h1>
+    <p>Add products, take WhatsApp orders and track them in one place.</p>
+    <a href="/#/shop">Open My Shop</a>
   </main>
   <script>
     const params = new URLSearchParams(window.location.search);
     const question = params.get("auth") === "login"
       ? "Can I log in to a seller account?"
-      : "How do I start selling on Alba Express?";
+      : "How do I start selling on ZimShop AI?";
     window.setTimeout(() => {
-      window.location.replace(`/?ask=${encodeURIComponent(question)}`);
+      window.location.replace(`/#/shop`);
     }, 1200);
   </script>
 </body>
