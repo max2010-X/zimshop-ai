@@ -1,13 +1,18 @@
 # ZimShop AI
 
-ZimShop AI is a chat assistant for shoppers and small businesses in Zimbabwe. The website opens straight into a ChatGPT-style chat. Alba Express, the marketplace, stays at `/alba-express/`.
+ZimShop AI is a chat assistant for shoppers and small businesses in Zimbabwe.
+The website opens straight into a ChatGPT-style chat. Alba Express, the
+marketplace, stays at `/alba-express/`.
 
-The frontend is React and TypeScript (Vite). The API is FastAPI with PostgreSQL.
+## Run locally
 
-## What the app does
+1. Copy `.env.example` to `.env` and set `APP_ENV=development`.
+2. Add one AI key: OpenAI, Groq, Gemini or Cloudflare.
+3. Run `docker compose up --build`.
+4. Run `npm install` and `npm run dev`, then open `http://localhost:4176`.
 
-- **Chat** — `/` is the assistant. Answers stream from a real AI model. Chats are saved in the browser only.
-- **Alba Express** — `/alba-express/` is the marketplace. Buyers search products, compare listed prices and contact sellers by phone, SMS or WhatsApp. Links to shared products still work.
-- **Legal pages** — `/terms/`, `/privacy/` and `/contact/` stay public.
+## Chat API
 
-There is no seller workspace, no SMS bot workspace, no gateway console, no billing workspace and no marketing landing page.
+`POST /api/v1/chat` streams Server-Sent Events. The system prompt and
+provider calls live in `backend/app/ai_providers.py`. The endpoint is in
+`backend/app/assistant.py`.
