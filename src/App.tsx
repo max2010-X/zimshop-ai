@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Menu, Paperclip, Square, Store, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Fingerprint, Menu, Paperclip, Square, Store, X } from "lucide-react";
 import { apiBase, type ChatStatus } from "./api";
 import { MessageItem } from "./MessageItem";
 import { Sidebar } from "./Sidebar";
@@ -7,7 +7,7 @@ import { MyOrders } from "./workspace/MyOrders";
 import { MyProducts } from "./workspace/MyProducts";
 import { MyShop } from "./workspace/MyShop";
 import {
-  THEME_KEY, logo, loadConversations, loadOrders, loadShop, saveOrders, saveShop,
+  THEME_KEY, loadConversations, loadOrders, loadShop, saveOrders, saveShop,
   suggestions, titleFrom, uid,
   type Conversation, type Listing, type Message, type Order, type Product,
 } from "./chat";
@@ -31,8 +31,7 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>(() => loadOrders());
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     const saved = localStorage.getItem(THEME_KEY);
-    if (saved === "dark" || saved === "light") return saved;
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    return saved === "light" ? "light" : "dark";
   });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [view, setView] = useState<string>(() => readView());
@@ -321,9 +320,13 @@ export default function App() {
         <header className="topbar">
           <button className="icon-button menu-button" type="button" aria-label="Open menu"
             onClick={() => setSidebarOpen(true)}>
-            <Menu size={20} />
+            <Menu size={22} />
           </button>
           <span className="topbar-title">ZimShop AI</span>
+          <a className="topbar-mobile-brand" href="#/" aria-label="ZimShop AI">
+            <span className="brand-mark"><Fingerprint size={18} strokeWidth={2.6} /></span>
+            <span className="brand-word">ZimShop<i>.</i></span>
+          </a>
           <span className="topbar-spacer" />
           {status && !status.configured &&
             <span className="status-pill warn" title="Shop search and listings work. Add an AI key for open questions.">
@@ -337,13 +340,20 @@ export default function App() {
         <div className="thread">
           {!active || active.messages.length === 0 ? (
             <section className="empty">
-              <img src={logo} alt="" className="empty-logo" />
-              <h1>Ask ZimShop AI</h1>
-              <p>Find a product, sell something, or get business help. Everything happens here.</p>
+              <p className="eye">Real shops. Real stock.</p>
+              <h1 className="display">Find it. Sell it.<br /><span className="lime">Get paid.</span></h1>
+              <p className="empty-lead">
+                Ask in plain words. Get real prices, real shops and real stock in Zimbabwe.
+              </p>
+              <p className="empty-copy">
+                Search what buyers want, list your own products in minutes, and run every order from one place.
+                No forms to learn. Just talk.
+              </p>
               <div className="suggestions">
                 {suggestions.map((suggestion) => (
                   <button key={suggestion} type="button" onClick={() => void send(suggestion)}>
-                    {suggestion}
+                    <span>{suggestion}</span>
+                    <ArrowUpRight size={17} />
                   </button>
                 ))}
               </div>
