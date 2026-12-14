@@ -21,6 +21,7 @@ from .accounts import browser_key, owner_key
 from .database import get_session
 from .models import ShopOrder, ShopOrderEvent, ShopProduct, ShopProfile
 from .phone import whatsapp_url
+from .social import is_verified
 from .trust import record_review, trust_score
 
 router = APIRouter(prefix="/api", tags=["workspace"])
@@ -150,7 +151,11 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat()
 
 
-def shop_dict(profile: ShopProfile, trust: dict[str, Any] | None = None) -> dict[str, Any]:
+def shop_dict(
+    profile: ShopProfile,
+    trust: dict[str, Any] | None = None,
+    verified: bool = False,
+) -> dict[str, Any]:
     return {
         "shop_name": profile.shop_name,
         "town": profile.town,
@@ -162,6 +167,7 @@ def shop_dict(profile: ShopProfile, trust: dict[str, Any] | None = None) -> dict
         "delivery": profile.delivery,
         "hours": profile.hours,
         "trust": trust or {},
+        "verified": verified,
     }
 
 
@@ -269,7 +275,7 @@ def _own_product(session: Session, client: str, product_id: UUID) -> ShopProduct
 @router.get("/shop")
 def get_shop(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
     profile = _shop_for(session, owner_key(request, session))
-    return shop_dict(profile, trust_score(session, profile.client_id))
+    return shop_dict(profile, trust_score(session, profile.client_id), is_verified(session, profile.client_id))
 
 
 @router.put("/shop")
@@ -279,7 +285,7 @@ def update_shop(payload: ShopPayload, request: Request, session: Session = Depen
         setattr(profile, key, value.strip() if isinstance(value, str) else value)
     session.commit()
     session.refresh(profile)
-    return shop_dict(profile, trust_score(session, profile.client_id))
+    return shop_dict(profile, trust_score(session, profile.client_id), is_verified(session, profile.client_id))
 
 
 @router.get("/products")
