@@ -4,6 +4,7 @@ The API serves three things:
 - the ChatGPT-style assistant at /api/v1/chat,
 - the shop workspace (shop, products, saved items and WhatsApp enquiries),
 - accounts, reviews and merchant TrustScore,
+- the social feed, SnapFind photo search, TrendGraph and merchant verification,
 - public product pages at /product/{id}.
 """
 import logging
@@ -23,6 +24,7 @@ from .assistant import router as assistant_router
 from .database import Base, engine
 from .media import UPLOAD_DIR
 from .product_page import router as product_page_router
+from .social import router as social_router
 from .trust import router as trust_router
 from .workspaces import router as workspace_router
 
@@ -31,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="ZimShop AI API",
-    version="3.1.0",
+    version="3.2.0",
     docs_url=None if production_mode else "/docs",
     redoc_url=None if production_mode else "/redoc",
     openapi_url=None if production_mode else "/openapi.json",
@@ -61,6 +63,7 @@ app.include_router(assistant_router)
 app.include_router(accounts_router)
 app.include_router(workspace_router)
 app.include_router(trust_router)
+app.include_router(social_router)
 app.include_router(product_page_router)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="product-images")
 
