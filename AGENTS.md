@@ -5,6 +5,8 @@
 - All ordering goes through WhatsApp. A buyer opens WhatsApp from a product card or from `/product/{id}`, and that click is an enquiry, never a sale.
 - Product cards are built in `backend/app/shop_common.py` (`make_card`). Prices, stock and merchant phones come from the database only.
 - The order message and the `wa.me` link are built on the server: `enquiry_message` and `whatsapp_link` in `backend/app/workspaces.py`. Do not rebuild them in the browser.
+- Data belongs to the account when someone is signed in and to the browser otherwise. Call `owner_key(request, session)` from `backend/app/accounts.py`; never trust the raw `X-ZimShop-Client` header to name the owner.
+- A review comes from one completed order, once. `backend/app/trust.py` builds the TrustScore. Never invent stars.
 - Order status moves are whitelisted in `MERCHANT_MOVES` and `BUYER_MOVES`. Only the merchant can confirm, prepare, mark ready or complete. Never confirm an order because WhatsApp was opened.
 - The assistant system prompt lives in `backend/app/ai_providers.py`. Change the tone and honesty rules there, not in the frontend.
 - Chat requests go to `POST /api/v1/chat` and stream Server-Sent Events. Keep the `delta`, `done` and `error` event names in step with `src/App.tsx`.

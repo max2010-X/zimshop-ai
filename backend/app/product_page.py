@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from .database import get_session
 from .models import ShopProduct
 from .phone import whatsapp_url
+from .trust import reviews_for, trust_score
 from .workspaces import SITE_URL, _shop_for
 
 router = APIRouter(tags=["product-page"])
@@ -53,6 +54,12 @@ PAGE = """<!doctype html>
   .note {{ font-size:12.5px; color:var(--grey); margin-top:10px; }}
   .err {{ color:#ff9a9a; font-size:13px; margin-top:10px; }}
   .empty {{ text-align:center; padding:60px 0; }}
+  .trust {{ display:inline-flex; align-items:center; gap:8px; margin-top:10px; padding:7px 12px; border-radius:99px; border:1px solid var(--line); background:var(--panel); font-size:13px; }}
+  .trust b {{ color:var(--lime); font-size:15px; }}
+  .review {{ border-top:1px solid var(--line); padding:10px 0; font-size:14px; }}
+  .review:first-of-type {{ border-top:0; }}
+  .review .stars {{ color:var(--lime); letter-spacing:2px; }}
+  .review p {{ margin:4px 0 0; color:var(--grey); }}
 </style>
 </head>
 <body>
@@ -152,6 +159,18 @@ def product_page(product_id: str, session: Session = Depends(get_session)) -> HT
     )
     fallback_link = whatsapp_url(profile.phone, fallback_message)
 
+    trust = trust_score(session, product.client_id)
+    reviews = reviews_for(session, product.client_id, 4)
+    review_html = ""
+    if reviews:
+        rows = []
+        for review in reviews:
+            stars = "★" * int(review["rating"]) + "☆" * (5 - int(review["rating"]))
+            comment = f'<p>{escape(review["comment"])}</p>' if review["comment"] else ""
+            product_name = f' · {escape(review["product"])}' if review.get("product") else ""
+            rows.append(f'<div class="review"><span class="stars">{stars}</span>{product_name}{comment}</div>')
+        review_html = '<div class="panel"><h2>Reviews</h2>' + "".join(rows) + "</div>"
+
     stock = int(product.stock or 0)
     stock_text = f"{stock} in stock" if stock > 0 else "Confirm stock with the seller"
     variant_html = ""
@@ -189,7 +208,9 @@ def product_page(product_id: str, session: Session = Depends(get_session)) -> HT
   <div class="panel">
     <h2>Seller</h2>
     <p class="meta">{escape(profile.shop_name)} · {escape(profile.delivery or "Pickup")} · {escape(profile.hours or "Message for hours")}</p>
+    <span class="trust"><b>{trust['score']}</b> TrustScore · {escape(trust['label'])} · {trust['stars']:.1f} from {trust['reviews']} review(s)</span>
   </div>
+  {review_html}
   <p class="meta"><a href="{SITE_URL}/">Ask ZimShop AI for more products</a></p>
 """
 
