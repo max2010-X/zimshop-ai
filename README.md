@@ -48,7 +48,7 @@ There is no online checkout, no payment gateway and no delivery partner in this 
 - `GET /api/reels` lists reels. `POST /api/reels` adds a reel with a caption, a cover photo, an optional MP4 link and an optional product. `POST /api/reels/{id}/like` likes it and `DELETE /api/reels/{id}` removes your own reel.
 - `POST /api/snapfind` takes an uploaded photo and returns live products that look alike.
 - `GET /api/trends` returns the TrendGraph numbers.
-- `GET /api/verification` and `POST /api/verification` show and request the badge. `GET /api/admin/verifications` and `POST /api/admin/verifications/{userId}` need the `X-Admin-Key` header that matches `ADMIN_KEY`.
+- `GET /api/verification` and `POST /api/verification` show and request the badge. `GET /api/admin/verifications` and `POST /api/admin/verifications/{owner_key}` need the `X-Admin-Key` header that matches `ADMIN_KEY`.
 
 A browser identifies itself with the `X-ZimShop-Client` header, a random id kept in localStorage. A signed-in account uses a bearer token instead.
 
