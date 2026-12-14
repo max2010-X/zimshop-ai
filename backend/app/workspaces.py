@@ -1,8 +1,8 @@
 """Workspace API: My Shop, My Products and My Orders.
 
-A browser identifies itself with the X-ZimShop-Client header (a random id kept
-in localStorage). No login is needed. Every row below belongs to one client id,
-so the same phone always sees the same shop, products and orders.
+Every row below belongs to one owner key: the account when the seller is signed
+in, else the browser id from the X-ZimShop-Client header. A buyer may stay a
+guest. A merchant sees the same shop on any phone after login.
 """
 from __future__ import annotations
 
@@ -17,9 +17,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from .accounts import browser_key, owner_key
 from .database import get_session
 from .models import ShopOrder, ShopOrderEvent, ShopProduct, ShopProfile
 from .phone import whatsapp_url
+from .trust import record_review, trust_score
 
 router = APIRouter(prefix="/api", tags=["workspace"])
 SITE_URL = "https://www.zimshopai.co.zw"
@@ -137,9 +139,7 @@ class DescriptionPayload(BaseModel):
 
 
 def client_of(request: Request) -> str:
-    raw = request.headers.get("x-zimshop-client") or request.query_params.get("client") or "guest"
-    cleaned = re.sub(r"[^A-Za-z0-9_-]", "", raw)[:64]
-    return cleaned or "guest"
+    return browser_key(request)
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -150,7 +150,7 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat()
 
 
-def shop_dict(profile: ShopProfile) -> dict[str, Any]:
+def shop_dict(profile: ShopProfile, trust: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
         "shop_name": profile.shop_name,
         "town": profile.town,
@@ -161,6 +161,7 @@ def shop_dict(profile: ShopProfile) -> dict[str, Any]:
         "ecocash": profile.ecocash,
         "delivery": profile.delivery,
         "hours": profile.hours,
+        "trust": trust or {},
     }
 
 
@@ -267,22 +268,23 @@ def _own_product(session: Session, client: str, product_id: UUID) -> ShopProduct
 
 @router.get("/shop")
 def get_shop(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    return shop_dict(_shop_for(session, client_of(request)))
+    profile = _shop_for(session, owner_key(request, session))
+    return shop_dict(profile, trust_score(session, profile.client_id))
 
 
 @router.put("/shop")
 def update_shop(payload: ShopPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    profile = _shop_for(session, client_of(request))
+    profile = _shop_for(session, owner_key(request, session))
     for key, value in payload.model_dump().items():
         setattr(profile, key, value.strip() if isinstance(value, str) else value)
     session.commit()
     session.refresh(profile)
-    return shop_dict(profile)
+    return shop_dict(profile, trust_score(session, profile.client_id))
 
 
 @router.get("/products")
 def list_products(request: Request, session: Session = Depends(get_session)) -> list[dict[str, Any]]:
-    client = client_of(request)
+    client = owner_key(request, session)
     order_key = request.query_params.get("sort") or "new"
     products = list(session.scalars(
         select(ShopProduct).where(ShopProduct.client_id == client)
@@ -300,7 +302,7 @@ def list_products(request: Request, session: Session = Depends(get_session)) -> 
 
 @router.post("/products", status_code=status.HTTP_201_CREATED)
 def create_product(payload: ProductPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    client = client_of(request)
+    client = owner_key(request, session)
     profile = _shop_for(session, client)
     data = payload.model_dump()
     data["status"] = data["status"] if data["status"] in PRODUCT_STATUSES else "live"
@@ -319,7 +321,7 @@ def bulk_create_products(
     request: Request,
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
-    client = client_of(request)
+    client = owner_key(request, session)
     _shop_for(session, client)
     created = 0
     for item in payload[:100]:
@@ -338,7 +340,7 @@ def update_product(
     request: Request,
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
-    product = _own_product(session, client_of(request), product_id)
+    product = _own_product(session, owner_key(request, session), product_id)
     values = payload.model_dump(exclude_unset=True)
     if "status" in values and values["status"] not in PRODUCT_STATUSES:
         values.pop("status")
@@ -351,13 +353,13 @@ def update_product(
 
 @router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_product(product_id: UUID, request: Request, session: Session = Depends(get_session)) -> None:
-    session.delete(_own_product(session, client_of(request), product_id))
+    session.delete(_own_product(session, owner_key(request, session), product_id))
     session.commit()
 
 
 @router.post("/products/{product_id}/duplicate", status_code=status.HTTP_201_CREATED)
 def duplicate_product(product_id: UUID, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    source = _own_product(session, client_of(request), product_id)
+    source = _own_product(session, owner_key(request, session), product_id)
     copy = ShopProduct(
         client_id=source.client_id,
         name=f"{source.name} (copy)"[:160],
@@ -381,7 +383,7 @@ def duplicate_product(product_id: UUID, request: Request, session: Session = Dep
 
 @router.post("/products/{product_id}/boost")
 def boost_product(product_id: UUID, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    product = _own_product(session, client_of(request), product_id)
+    product = _own_product(session, owner_key(request, session), product_id)
     product.boosted_until = datetime.now(timezone.utc) + timedelta(days=3)
     session.commit()
     session.refresh(product)
@@ -522,7 +524,7 @@ def list_orders(
     role: str = "seller",
     session: Session = Depends(get_session),
 ) -> list[dict[str, Any]]:
-    client = client_of(request)
+    client = owner_key(request, session)
     column = ShopOrder.seller_client_id if role == "seller" else ShopOrder.buyer_client_id
     orders = list(session.scalars(
         select(ShopOrder).where(column == client).order_by(ShopOrder.created_at.desc())
@@ -548,7 +550,7 @@ def create_order(payload: OrderPayload, request: Request, session: Session = Dep
     the browser. Opening WhatsApp is only an enquiry: the status stays
     `enquiry_sent` until the merchant answers.
     """
-    buyer = client_of(request)
+    buyer = owner_key(request, session)
     if payload.product_id is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose a product to order.")
     product = session.get(ShopProduct, payload.product_id)
@@ -600,7 +602,7 @@ def update_order_status(
     request: Request,
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
-    client = client_of(request)
+    client = owner_key(request, session)
     order = session.scalar(select(ShopOrder).where(
         ShopOrder.id == order_id,
         or_(ShopOrder.seller_client_id == client, ShopOrder.buyer_client_id == client),
@@ -623,7 +625,7 @@ def update_order_status(
 
     order.status = payload.status
     if payload.rating is not None and (is_seller is False) and payload.status == "completed":
-        order.rating = payload.rating
+        record_review(session, order, payload.rating, payload.note)
     session.add(ShopOrderEvent(
         order_id=order.id,
         status=payload.status,
