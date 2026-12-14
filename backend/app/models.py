@@ -261,6 +261,55 @@ class ShopReview(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class FeedPost(Base):
+    """One post on the ZimShop social feed: a photo, a video link or words."""
+    __tablename__ = "feed_posts"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    owner_key: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    author_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    shop_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    town: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="text")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    media_url: Mapped[str | None] = mapped_column(String(1000))
+    link_url: Mapped[str | None] = mapped_column(String(1000))
+    product_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class FeedLike(Base):
+    __tablename__ = "feed_likes"
+    __table_args__ = (UniqueConstraint("post_id", "owner_key", name="uq_feed_like_owner"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    post_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("feed_posts.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class FeedComment(Base):
+    __tablename__ = "feed_comments"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    post_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("feed_posts.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    author_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ShopVerification(Base):
+    """A merchant verification request and the moderator decision."""
+    __tablename__ = "shop_verifications"
+
+    owner_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class BotLearnedPhrase(Base):
     __tablename__ = "bot_learned_phrases"
 
