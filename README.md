@@ -1,12 +1,15 @@
 # ZimShop AI
 
-ZimShop AI is a chat assistant and a small shop workspace for buyers and sellers in Zimbabwe. The website opens straight into a ChatGPT-style chat: conversations in a sidebar, a message thread, and one message box. A seller opens My Shop, My Products, My Orders and the Feed from the same sidebar.
+ZimShop AI is a social shop for buyers and sellers in Zimbabwe. The website opens on a home feed: a search box, story circles, and posts from shops. The bottom navigation is Home, Reels, AI, Store and Profile; the AI button opens the ChatGPT-style assistant with its conversation sidebar.
 
 The frontend is React and TypeScript (Vite). The API is FastAPI with PostgreSQL.
 
 ## What the app does
 
-- **Chat** — `/` is the assistant. Answers stream from a real AI model. Chats are saved in the browser only.
+- **Home** — `#/` is the first screen. A search box, story circles for Trending, Fashion, Tech and Deals, and a feed of posts with photos, prices, likes, comments and a product row. Demo posts are marked Demo; real posts come from `/api/feed`.
+- **Reels** — `#/reels` is the vertical video screen. A reel has a cover photo, a caption, a product and an optional MP4 link. Swipe up for the next reel. Demo reels are marked Demo.
+- **Chat** — `#/chat` is the assistant. Answers stream from a real AI model. Chats are saved in the browser only.
+- **Profile** — `#/profile` shows the account, the shop badges and shortcuts to My Shop, My Products, My Orders, Feed, Reels and the chat.
 - **Search** — buyer words find live products from real shops, plus chat listings. Cards show the real name, price, town and stock. AI never supplies a product, price or stock level.
 - **WhatsApp ordering** — every product card and product page has an **Order on WhatsApp** button. The link opens the correct merchant's WhatsApp with a filled-in message: product name, product ID, price, quantity, variant and product link. ZimShop AI never takes payment; the merchant and the buyer agree payment and delivery in WhatsApp.
 - **Product page** — `/product/{id}` shows one live listing with the same WhatsApp order form.
@@ -42,9 +45,10 @@ There is no online checkout, no payment gateway and no delivery partner in this 
 ## Social API
 
 - `GET /api/feed` lists the feed. `POST /api/feed` adds a post with words, a photo or a video link. `POST /api/feed/{id}/like` and `POST /api/feed/{id}/comments` react to a post.
+- `GET /api/reels` lists reels. `POST /api/reels` adds a reel with a caption, a cover photo, an optional MP4 link and an optional product. `POST /api/reels/{id}/like` likes it and `DELETE /api/reels/{id}` removes your own reel.
 - `POST /api/snapfind` takes an uploaded photo and returns live products that look alike.
 - `GET /api/trends` returns the TrendGraph numbers.
-- `GET /api/verification` and `POST /api/verification` show and request the badge. `GET /api/admin/verifications` and `POST /api/admin/verifications/{owner_key}` need the `X-Admin-Key` header that matches `ADMIN_KEY`.
+- `GET /api/verification` and `POST /api/verification` show and request the badge. `GET /api/admin/verifications` and `POST /api/admin/verifications/{userId}` need the `X-Admin-Key` header that matches `ADMIN_KEY`.
 
 A browser identifies itself with the `X-ZimShop-Client` header, a random id kept in localStorage. A signed-in account uses a bearer token instead.
 
