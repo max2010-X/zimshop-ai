@@ -1,5 +1,5 @@
 import {
-  Fingerprint, Moon, Package, PanelLeftClose, Plus, ReceiptText, Store, Sun, Trash2,
+  Fingerprint, Moon, Package, PanelLeftClose, Plus, ReceiptText, Store, Sun, Trash2, Users,
 } from "lucide-react";
 import { relativeDay, type Conversation } from "./chat";
 
@@ -49,6 +49,9 @@ export function Sidebar({
         </a>
         <a href="#/orders" onClick={onClose}>
           <ReceiptText size={16} /><span>My Orders</span>
+        </a>
+        <a href="#/feed" onClick={onClose}>
+          <Users size={16} /><span>Feed</span>
         </a>
       </nav>
 

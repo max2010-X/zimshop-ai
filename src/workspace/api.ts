@@ -11,6 +11,7 @@ export type Shop = {
   delivery: string;
   hours: string;
   trust?: Trust;
+  verified?: boolean;
 };
 
 export type WsProduct = {
@@ -99,6 +100,68 @@ export type SavedItem = {
 };
 export type Review = { rating: number; comment: string; buyer: string; at: string | null; product: string };
 
+export type FeedProduct = {
+  id: string;
+  name: string;
+  price: number;
+  photo: string | null;
+  town: string;
+  link: string;
+};
+export type FeedComment = { id: string; author: string; body: string; at: string | null; mine: boolean };
+export type FeedPost = {
+  id: string;
+  author: string;
+  shop_name: string;
+  town: string;
+  verified: boolean;
+  mine: boolean;
+  kind: "text" | "photo" | "video";
+  body: string;
+  media_url: string | null;
+  link_url: string | null;
+  product: FeedProduct | null;
+  likes: number;
+  liked: boolean;
+  comments: FeedComment[];
+  comment_count: number;
+  at: string | null;
+};
+export type FeedMe = { name: string; shop_name: string; town: string; verified: boolean };
+export type SnapMatch = {
+  id: string;
+  name: string;
+  price: number;
+  photo: string | null;
+  town: string;
+  category: string;
+  stock: number;
+  shop_name: string;
+  verified: boolean;
+  look: number;
+  link: string;
+};
+export type TrendRow = { name: string; products: number; views: number; orders: number };
+export type TrendDay = { date: string; label: string; enquiries: number; confirmed: number; value: number };
+export type Trends = {
+  categories: TrendRow[];
+  towns: TrendRow[];
+  days: TrendDay[];
+  top_products: { id: string; name: string; price: number; views: number; orders: number; town: string; link: string }[];
+  live_products: number;
+  enquiries: number;
+};
+export type VerificationCheck = { name: string; ok: boolean };
+export type Verification = {
+  status: "none" | "pending" | "verified" | "rejected";
+  note: string;
+  requested_at: string | null;
+  decided_at: string | null;
+  checks: VerificationCheck[];
+  ready: boolean;
+  moderator: boolean;
+};
+
 export type Caption = { kind: string; text: string };
 export type Ad = { text: string; headline: string; hashtags: string; budget_note: string; share_url: string };
 
@@ -185,6 +248,45 @@ export const postReview = (order_id: string, rating: number, comment: string) =>
   request<{ review: Review; trust: Trust }>("/api/reviews", {
     method: "POST",
     body: JSON.stringify({ order_id, rating, comment }),
+  });
+
+export const loadFeed = () => request<{ posts: FeedPost[]; me: FeedMe }>("/api/feed");
+export const createPost = (post: { body?: string; media_url?: string | null; link_url?: string | null; product_id?: string | null }) =>
+  request<FeedPost>("/api/feed", { method: "POST", body: JSON.stringify(post) });
+export const deletePost = (id: string) => request<void>(`/api/feed/${id}`, { method: "DELETE" });
+export const likePost = (id: string) => request<FeedPost>(`/api/feed/${id}/like`, { method: "POST" });
+export const commentPost = (id: string, body: string) =>
+  request<FeedPost>(`/api/feed/${id}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+
+export const loadTrends = () => request<Trends>("/api/trends");
+
+export async function snapFind(file: Blob): Promise<{ photo: string; matches: SnapMatch[]; compared: number; note: string }> {
+  const body = new FormData();
+  body.append("image", file, "look.jpg");
+  const response = await fetch(`${apiBase}/api/snapfind`, { method: "POST", body });
+  if (!response.ok) {
+    let detail = "That photo did not search.";
+    try {
+      const data = await response.json();
+      if (data && typeof data.detail === "string") detail = data.detail;
+    } catch { /* keep the message */ }
+    throw new Error(detail);
+  }
+  return response.json();
+}
+
+export const loadVerification = () => request<Verification>("/api/verification");
+export const requestVerification = () => request<Verification>("/api/verification", { method: "POST" });
+
+export const adminRequests = (adminKey: string) =>
+  request<{ requests: (Verification & { owner_key: string })[] }>("/api/admin/verifications", {
+    headers: { "X-Admin-Key": adminKey },
+  });
+export const adminDecide = (ownerKey: string, adminKey: string, decision: "verified" | "rejected" | "pending", note = "") =>
+  request<Verification>(`/api/admin/verifications/${ownerKey}`, {
+    method: "POST",
+    headers: { "X-Admin-Key": adminKey },
+    body: JSON.stringify({ decision, note }),
   });
 
 export const loadShop = () => request<Shop>("/api/shop");
