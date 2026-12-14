@@ -1,0 +1,126 @@
+import { useState } from "react";
+import { BadgeCheck, Heart, MessageCircle, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { absolute } from "../workspace/api";
+
+export type ReelArt = { emoji: string; from: string; to: string };
+
+export function ReelCard({ poster, video, art, shop, town, verified, at, caption, price, productName, productLink,
+  likes, liked, demo, onLike, onDelete, ask }: {
+  poster: string | null;
+  video: string | null;
+  art?: ReelArt;
+  shop: string;
+  town: string;
+  verified: boolean;
+  at: string;
+  caption: string;
+  price: string | null;
+  productName: string | null;
+  productLink: string | null;
+  likes: number;
+  liked: boolean;
+  demo: boolean;
+  onLike: () => void;
+  onDelete?: () => void;
+  ask: string;
+}) {
+  const [muted, setMuted] = useState(true);
+
+  async function share() {
+    const text = `${shop} on ZimShop AI: ${caption}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "ZimShop AI", text, url: `${window.location.origin}/#/reels` });
+        return;
+      } catch { /* the user closed the share sheet */ }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch { /* clipboard can be blocked */ }
+  }
+
+  return (
+    <section className={`reel ${demo ? "demo" : ""}`} aria-label={`${shop} reel`}>
+      {video ? (
+        <video className="reel-media" src={absolute(video)} poster={poster ? absolute(poster) : undefined}
+          autoPlay loop muted={muted} playsInline />
+      ) : art ? (
+        <div className="reel-media reel-art"
+          style={{ backgroundImage: `linear-gradient(160deg, ${art.from}, ${art.to})` }}>
+          <span className="demo-art-emoji" aria-hidden="true">{art.emoji}</span>
+          <span className="demo-art-note">Demo reel</span>
+        </div>
+      ) : poster ? (
+        <>
+          <img className="reel-fill" src={absolute(poster)} alt="" aria-hidden="true" />
+          <img className="reel-media reel-contain zoom" src={absolute(poster)} alt="" />
+        </>
+      ) : (
+        <div className="reel-media empty"><Sparkles size={30} /></div>
+      )}
+      <div className="reel-shade" />
+
+      <div className="reel-side">
+        <button type="button" className={liked ? "on" : ""} onClick={onLike} aria-label="Like this reel">
+          <Heart size={25} fill={liked ? "currentColor" : "none"} />
+          <span>{likes}</span>
+        </button>
+        <a href="#/chat" aria-label="Ask about this reel">
+          <MessageCircle size={25} />
+          <span>Ask</span>
+        </a>
+        <button type="button" onClick={() => void share()} aria-label="Share this reel">
+          <Share2 size={24} />
+          <span>Share</span>
+        </button>
+        {video && (
+          <button type="button" onClick={() => setMuted((value) => !value)}
+            aria-label={muted ? "Turn the sound on" : "Turn the sound off"}>
+            {muted ? <VolumeX size={23} /> : <Volume2 size={23} />}
+            <span>{muted ? "Sound" : "Mute"}</span>
+          </button>
+        )}
+      </div>
+
+      {onDelete && (
+        <button className="reel-delete" type="button" onClick={onDelete} aria-label="Delete your reel">
+          <X size={16} />
+        </button>
+      )}
+
+      <div className="reel-info">
+        <div className="reel-shop">
+          <span className="post-avatar small">{shop.slice(0, 1).toUpperCase()}</span>
+          <div>
+            <strong>{shop}{verified && <BadgeCheck className="tick" size={14} />}</strong>
+            <p>{[town, at].filter(Boolean).join(" · ")}{demo ? " · Demo" : ""}</p>
+          </div>
+          <a className="post-follow" href="#/shop">Visit</a>
+        </div>
+
+        <p className="reel-caption">{caption}</p>
+
+        {price ? (
+          <div className="reel-buy">
+            <span className="reel-price">
+              <span aria-hidden="true">🛍️</span>
+              <b>{price}</b>
+              {productName && <small>{productName}</small>}
+            </span>
+            {productLink ? (
+              <a className="reel-cta whatsapp" href={productLink} target="_blank" rel="noopener noreferrer">
+                Order via WhatsApp
+              </a>
+            ) : (
+              <a className="reel-cta" href={`/?ask=${encodeURIComponent(ask)}`}>Ask ZimShop AI</a>
+            )}
+          </div>
+        ) : (
+          <a className="reel-cta" href={`/?ask=${encodeURIComponent(ask)}`}>
+            <Sparkles size={15} /> Ask ZimShop AI to find this
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
