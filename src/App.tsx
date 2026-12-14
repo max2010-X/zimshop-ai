@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUp, ArrowUpRight, Fingerprint, Menu, Paperclip, Square
 import { apiBase, type ChatStatus } from "./api";
 import { MessageItem } from "./MessageItem";
 import { Sidebar } from "./Sidebar";
+import { Feed } from "./workspace/Feed";
 import { MyOrders } from "./workspace/MyOrders";
 import { MyProducts } from "./workspace/MyProducts";
 import { MyShop } from "./workspace/MyShop";
@@ -118,6 +119,7 @@ export default function App() {
 
   async function uploadPhoto(file: File) {
     if (busy || uploading) return;
+
     setUploading(true);
     try {
       const body = new FormData();
@@ -298,6 +300,7 @@ export default function App() {
   if (view === "shop") return <MyShop />;
   if (view === "products") return <MyProducts />;
   if (view === "orders") return <MyOrders />;
+  if (view === "feed") return <Feed />;
 
   return (
     <div className="app">
