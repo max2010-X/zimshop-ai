@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { BellRing, Check, Loader2, LogOut, Package, ShieldCheck, UserRound } from "lucide-react";
 import {
   absolute, getAccount, loadSaved, money, readToken, saveProduct, signIn, signOut, signUp, unsaveProduct,
@@ -33,7 +34,7 @@ export function useAccount() {
   return { account, ready };
 }
 
-/** Sign-in button in the workspace header. Opens a small sheet, no new page. */
+/** Sign-in button in the workspace header. Opens a small card, no new page. */
 export function AccountButton() {
   const { account, ready } = useAccount();
   const [open, setOpen] = useState(false);
@@ -52,11 +53,12 @@ export function AccountButton() {
         <UserRound size={14} />
         {!ready ? "Account" : account ? account.name.split(" ")[0] || "Account" : "Sign in"}
       </button>
-      {open && (
-        <div className="sheet-scrim" role="dialog" aria-modal="true" aria-label="Account">
-          <div className="sheet">
+      {open && createPortal(
+        <div className="sheet-scrim" role="dialog" aria-modal="true" aria-label="Account"
+          onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+          <div className="sheet auth-sheet">
             <header className="sheet-head">
-              <h2>{account ? "Your account" : "Sign in"}</h2>
+              <h2>{account ? "Your account" : "Sign in to ZimShop"}</h2>
               <button className="icon-button" type="button" aria-label="Close" onClick={() => setOpen(false)}>✕</button>
             </header>
             <div className="sheet-body">
@@ -73,7 +75,8 @@ export function AccountButton() {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
