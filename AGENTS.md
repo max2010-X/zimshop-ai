@@ -1,6 +1,7 @@
 # Maintenance rules
 
-- The website is one page: the chat. The shop workspace opens from the sidebar hash routes (`#/shop`, `#/products`, `#/orders`, `#/feed`). Do not add more pages to the frontend.
+- The website is one page. The home feed opens first at `#/`, the chat is at `#/chat`, and the other screens are hash routes (`#/reels`, `#/shop`, `#/products`, `#/orders`, `#/feed`, `#/profile`). Do not add more pages to the frontend.
+- The bottom navigation is Home, Reels, AI in the middle, Store and Profile. Home stays first and the home feed stays the first screen. The AI button opens the chat.
 - There is no online checkout, no payment gateway and no delivery partner. Do not add one back.
 - All ordering goes through WhatsApp. A buyer opens WhatsApp from a product card or from `/product/{id}`, and that click is an enquiry, never a sale.
 - Product cards are built in `backend/app/shop_common.py` (`make_card`). Prices, stock and merchant phones come from the database only.
@@ -12,7 +13,9 @@
 - Chat requests go to `POST /api/v1/chat` and stream Server-Sent Events. Keep the `delta`, `done` and `error` event names in step with `src/App.tsx`.
 - Define SQLAlchemy mapped tables only in `backend/app/models.py`; route modules import them to avoid duplicate metadata registration.
 - Register feature routers explicitly in `backend/app/main.py`; importing a model must not attach routes or create import cycles.
-- The feed, SnapFind, TrendGraph and verification live in `backend/app/social.py`. Feed and moderation data belong to `owner_key`.
+- The feed, SnapFind, TrendGraph and verification live in `backend/app/social.py`. Reels live in `backend/app/reels.py` and reuse the feed tables (`kind="reel"`), so no new table is needed. Feed, reel and moderation data belong to `owner_key`.
+- A reel is a cover photo plus an optional MP4 link. Reels play in the vertical screen from `src/home/Reels.tsx`; a reel with no video link shows the cover photo. Do not claim a reel is a real video when it is a still photo.
+- Demo posts and demo reels live in `src/home/demo.ts`. Their photos are CSS gradients with a product emoji, not real shop photos. They carry a Demo mark. Never present a demo shop, price or like count as real data.
 - SnapFind matches by a colour and shape signature only. Never say two products are the same item; say that they look alike.
 - A verified badge needs six written checks and a moderator with `ADMIN_KEY`, or the checks alone when `ADMIN_KEY` is not set. Never show the badge without a `ShopVerification` row.
 - Uploaded photos are written under `UPLOAD_DIR` from `backend/app/media.py` and served at `/uploads`.
