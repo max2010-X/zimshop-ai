@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, Copy, ExternalLink, MessageCircle } from "lucide-react";
+import { Bookmark, Check, Copy, ExternalLink, Loader2, MessageCircle } from "lucide-react";
+import { saveProduct } from "./workspace/api";
 import type { Product } from "./chat";
 
 type Props = { product: Product; onOpen?: (product: Product) => void };
@@ -7,6 +8,20 @@ type Props = { product: Product; onOpen?: (product: Product) => void };
 export function ProductCard({ product, onOpen }: Props) {
   const [copied, setCopied] = useState(false);
   const [broken, setBroken] = useState(false);
+  const [saved, setSaved] = useState<"idle" | "busy" | "done">("idle");
+  // Only a shop product has a real id that the server can save.
+  const canSave = Boolean(product.id) && /\/product\//.test(product.buy_url || "");
+
+  async function save() {
+    if (saved === "busy" || saved === "done") return;
+    setSaved("busy");
+    try {
+      await saveProduct(product.id);
+      setSaved("done");
+    } catch {
+      setSaved("idle");
+    }
+  }
 
   async function copyLink() {
     const link = product.buy_url || window.location.origin;
@@ -47,6 +62,13 @@ export function ProductCard({ product, onOpen }: Props) {
               onClick={() => onOpen?.(product)}>
               View product <ExternalLink size={13} />
             </a>
+          )}
+          {canSave && (
+            <button type="button" className="product-copy" onClick={() => void save()}
+              disabled={saved === "busy"}>
+              {saved === "busy" ? <Loader2 size={13} className="spin" /> : saved === "done" ? <Check size={13} /> : <Bookmark size={13} />}
+              <span>{saved === "done" ? "Saved" : "Save"}</span>
+            </button>
           )}
           <button type="button" className="product-copy" onClick={() => void copyLink()}>
             {copied ? <Check size={13} /> : <Copy size={13} />}

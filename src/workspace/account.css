@@ -1,0 +1,12 @@
+/* Account sheet, saved products and the review box. */
+
+.rate-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.rate-box .rate-row { margin-bottom: 0; }
+.rate-box .ws-composer input { min-width: 0; }

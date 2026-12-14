@@ -10,6 +10,7 @@ export type Shop = {
   ecocash: string;
   delivery: string;
   hours: string;
+  trust?: Trust;
 };
 
 export type WsProduct = {
@@ -73,10 +74,36 @@ export type WsOrder = {
   history: OrderEvent[];
 };
 
+export type Account = { key: string; name: string; phone: string; role: "seller" | "buyer" };
+export type Trust = {
+  score: number;
+  label: string;
+  stars: number;
+  reviews: number;
+  completed: number;
+  cancelled: number;
+};
+export type SavedItem = {
+  id: string;
+  product_id: string;
+  name: string;
+  price: number;
+  photo: string | null;
+  town: string;
+  shop_name: string;
+  status: string;
+  product_link: string;
+  alert_price: number | null;
+  price_dropped: boolean;
+  saved_at: string | null;
+};
+export type Review = { rating: number; comment: string; buyer: string; at: string | null; product: string };
+
 export type Caption = { kind: string; text: string };
 export type Ad = { text: string; headline: string; hashtags: string; budget_note: string; share_url: string };
 
 const CLIENT_KEY = "zimshop.client.v1";
+const TOKEN_KEY = "zimshop.token.v1";
 
 export function clientId(): string {
   try {
@@ -95,12 +122,30 @@ export const absolute = (url: string | null | undefined): string => {
   return url.startsWith("http") ? url : `${apiBase}${url}`;
 };
 
+export function readToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function writeToken(value: string | null): void {
+  try {
+    if (value) localStorage.setItem(TOKEN_KEY, value);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch { /* storage can be blocked */ }
+  window.dispatchEvent(new Event("zimshop:account"));
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = readToken();
   const response = await fetch(`${apiBase}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
       "X-ZimShop-Client": clientId(),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     },
   });
@@ -115,6 +160,32 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+export const getAccount = () => request<{ account: Account | null }>("/api/auth/me");
+export const signUp = (phone: string, password: string, name: string, role: "seller" | "buyer") =>
+  request<{ token: string; account: Account }>("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ phone, password, name, role }),
+  });
+export const signIn = (phone: string, password: string) =>
+  request<{ token: string; account: Account }>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ phone, password }),
+  });
+export const signOut = () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
+
+export const loadSaved = () => request<{ saved: SavedItem[] }>("/api/saved");
+export const saveProduct = (product_id: string, alert_price: number | null = null) =>
+  request<SavedItem>("/api/saved", { method: "POST", body: JSON.stringify({ product_id, alert_price }) });
+export const unsaveProduct = (product_id: string) =>
+  request<void>(`/api/saved/${product_id}`, { method: "DELETE" });
+export const loadReviews = (sellerKey: string) =>
+  request<{ reviews: Review[]; trust: Trust }>(`/api/shops/${sellerKey}/reviews`);
+export const postReview = (order_id: string, rating: number, comment: string) =>
+  request<{ review: Review; trust: Trust }>("/api/reviews", {
+    method: "POST",
+    body: JSON.stringify({ order_id, rating, comment }),
+  });
 
 export const loadShop = () => request<Shop>("/api/shop");
 export const saveShop = (shop: Partial<Shop>) =>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, Fingerprint } from "lucide-react";
+import { AccountButton } from "./Account";
 import "./workspace.css";
 
 type Props = {
@@ -21,6 +22,7 @@ export function WorkspaceShell({ title, subtitle, eyebrow = "ZimShop AI", childr
           <span className="brand-mark"><Fingerprint size={18} strokeWidth={2.6} /></span>
           <span className="brand-word">ZimShop<i>.</i></span>
         </a>
+        <AccountButton />
       </header>
 
       <div className="ws-heading">
