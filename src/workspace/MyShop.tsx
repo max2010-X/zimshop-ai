@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check, Copy, Fingerprint, Loader2, Megaphone, Pencil, Send, Sparkles, Star, TrendingUp,
+  Check, Copy, Fingerprint, Loader2, Megaphone, Pencil, Send, ShieldCheck, Sparkles, Star, TrendingUp,
   ExternalLink, Share2,
 } from "lucide-react";
 import { WorkspaceShell } from "./Shell";
@@ -129,6 +129,11 @@ export function MyShop() {
             <div className="shop-badges">
               <span className="badge"><Star size={13} /> {shop.rating.toFixed(1)}</span>
               <span className="badge"><TrendingUp size={13} /> {shop.sales} sales</span>
+              {shop.trust && shop.trust.score ? (
+                <span className="badge" title={`${shop.trust.reviews} review(s), ${shop.trust.completed} completed order(s)`}>
+                  <ShieldCheck size={13} /> TrustScore {shop.trust.score} · {shop.trust.label}
+                </span>
+              ) : null}
             </div>
           </div>
           <button className="ws-button ghost" type="button" onClick={() => setTab("settings")}>
