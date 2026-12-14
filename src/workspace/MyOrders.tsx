@@ -3,9 +3,10 @@ import {
   Check, CircleDot, Loader2, MessageCircle, PackageCheck, Star, Truck, X,
 } from "lucide-react";
 import { loadOrders as loadChatOrders } from "../chat";
+import { SavedPanel } from "./Account";
 import { WorkspaceShell } from "./Shell";
 import {
-  absolute, loadOrders, money, setOrderStatus, waLink, when,
+  absolute, loadOrders, money, postReview, setOrderStatus, waLink, when,
   type OrderStatus, type WsOrder,
 } from "./api";
 
@@ -23,6 +24,7 @@ const BUYER_TABS: Tab[] = [
   { id: "current", label: "Current" },
   { id: "completed", label: "Done" },
   { id: "cancelled", label: "Cancelled" },
+  { id: "saved", label: "Saved" },
 ];
 
 const SELLER_GROUPS: Record<string, OrderStatus[]> = {
@@ -55,6 +57,56 @@ const LABELS: Record<OrderStatus, string> = {
   completed: "Completed",
   cancelled: "Cancelled",
 };
+
+function ReviewBox({ order, onSaved, onError }: {
+  order: WsOrder;
+  onSaved: (rating: number) => void;
+  onError: (message: string) => void;
+}) {
+  const [rating, setRating] = useState(order.rating ?? 0);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(Boolean(order.rating));
+
+  async function send() {
+    if (rating < 1 || busy) return;
+    setBusy(true);
+    try {
+      await postReview(order.id, rating, comment.trim());
+      onSaved(rating);
+      setDone(true);
+      setComment("");
+    } catch (problem) {
+      onError(problem instanceof Error ? problem.message : "Could not send the review.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="rate-box">
+      <div className="rate-row">
+        <span>{done ? "Your rating:" : "Rate this seller:"}</span>
+        {[1, 2, 3, 4, 5].map((value) => (
+          <button key={value} type="button" aria-label={`Rate ${value}`} className={rating >= value ? "on" : ""}
+            onClick={() => { setRating(value); setDone(false); }}>
+            <Star size={15} />
+          </button>
+        ))}
+      </div>
+      {!done && (
+        <div className="ws-composer">
+          <input value={comment} onChange={(event) => setComment(event.target.value)}
+            placeholder="One line about the seller (optional)" maxLength={400} />
+          <button className="ws-button small" type="button" disabled={rating < 1 || busy} onClick={() => void send()}>
+            {busy ? <Loader2 className="spin" size={13} /> : <Check size={13} />} Send review
+          </button>
+        </div>
+      )}
+      {done && <p className="ws-ok">Thank you. Your review helps other buyers.</p>}
+    </div>
+  );
+}
 
 function fromChatOrders(): WsOrder[] {
   return loadChatOrders().map((order) => {
@@ -140,16 +192,6 @@ export function MyOrders() {
     }
   }
 
-  async function rate(order: WsOrder, value: number) {
-    if (order.id.startsWith("chat-")) return;
-    try {
-      const next = await setOrderStatus(order.id, "completed", { rating: value, note: `Buyer rated ${value} of 5.` });
-      setOrders((current) => current.map((item) => (item.id === next.id ? next : item)));
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Could not save the rating.");
-    }
-  }
-
   const tabs = role === "seller" ? SELLER_TABS : BUYER_TABS;
 
   return (
@@ -180,7 +222,9 @@ export function MyOrders() {
         {error && <p className="ws-error">{error}</p>}
         {notice && <p className="ws-ok">{notice}</p>}
 
-        {loading ? (
+        {role === "buyer" && tab === "saved" ? (
+          <SavedPanel />
+        ) : loading ? (
           <p className="ws-loading"><Loader2 className="spin" size={18} /> Loading orders…</p>
         ) : shown.length === 0 ? (
           <div className="ws-empty">
@@ -245,21 +289,17 @@ export function MyOrders() {
                     </div>
                   )}
 
-                  {order.status === "completed" && order.rating ? (
+                  {role === "seller" && order.status === "completed" && order.rating ? (
                     <p className="ws-meta">Buyer rated {order.rating} of 5.</p>
                   ) : null}
 
-                  {role === "buyer" && order.status === "completed" && (
-                    <div className="rate-row">
-                      <span>Rate:</span>
-                      {[1, 2, 3, 4, 5].map((value) => (
-                        <button key={value} type="button" aria-label={`Rate ${value}`}
-                          className={(order.rating ?? 0) >= value ? "on" : ""}
-                          onClick={() => void rate(order, value)}>
-                          <Star size={15} />
-                        </button>
-                      ))}
-                    </div>
+                  {role === "buyer" && order.status === "completed" && !order.id.startsWith("chat-") && (
+                    <ReviewBox
+                      order={order}
+                      onSaved={(rating) => setOrders((current) =>
+                        current.map((item) => (item.id === order.id ? { ...item, rating } : item)))}
+                      onError={setError}
+                    />
                   )}
 
                   <div className="ws-actions wrap">
