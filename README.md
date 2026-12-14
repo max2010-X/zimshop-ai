@@ -1,6 +1,6 @@
 # ZimShop AI
 
-ZimShop AI is a chat assistant and a small shop workspace for buyers and sellers in Zimbabwe. The website opens straight into a ChatGPT-style chat: conversations in a sidebar, a message thread, and one message box. A seller opens My Shop, My Products and My Orders from the same sidebar.
+ZimShop AI is a chat assistant and a small shop workspace for buyers and sellers in Zimbabwe. The website opens straight into a ChatGPT-style chat: conversations in a sidebar, a message thread, and one message box. A seller opens My Shop, My Products, My Orders and the Feed from the same sidebar.
 
 The frontend is React and TypeScript (Vite). The API is FastAPI with PostgreSQL.
 
@@ -13,6 +13,10 @@ The frontend is React and TypeScript (Vite). The API is FastAPI with PostgreSQL.
 - **My Shop** — shop details, sales, captions, advertising and a short advisor.
 - **My Products** — add, edit, duplicate, boost and delete products, with photos and stock.
 - **My Orders** — the enquiry trail from both sides. A buyer opening WhatsApp is an **enquiry**, not a sale. Statuses: enquiry sent, waiting for seller, confirmed, preparing, ready, completed, cancelled. Only the merchant confirms, prepares and completes. The buyer can cancel early and mark an order as received when it is ready.
+- **Feed** — `#/feed` is the social feed. A seller posts a photo, a video link or words, with an optional product attached. Anyone can like and comment. A verified shop shows a badge.
+- **SnapFind** — a tab on the feed. Upload a photo and ZimShop lists live products with a similar colour and shape. It says "looks like", never "same item".
+- **TrendGraph** — a tab on the feed. Enquiries per day for 7 days, the categories buyers look at, the towns with the most listings, and the top products. All numbers come from the database.
+- **Verification** — a seller asks for a badge in My Shop. Six written checks run on the real shop row. With `ADMIN_KEY` set, a moderator approves or rejects in the Moderation tab. Without it, passing the checks verifies the shop.
 - **Legal pages** — `/terms/`, `/privacy/` and `/contact/` stay public.
 
 There is no online checkout, no payment gateway and no delivery partner in this project.
@@ -35,8 +39,15 @@ There is no online checkout, no payment gateway and no delivery partner in this 
 - `GET /api/orders?role=seller|buyer` lists enquiries with their history.
 - `PATCH /api/orders/{id}/status` moves one step, with a note. The server rejects a move the sender is not allowed to make.
 
-A browser identifies itself with the `X-ZimShop-Client` header, a random id kept in localStorage. There is no login yet.
+## Social API
+
+- `GET /api/feed` lists the feed. `POST /api/feed` adds a post with words, a photo or a video link. `POST /api/feed/{id}/like` and `POST /api/feed/{id}/comments` react to a post.
+- `POST /api/snapfind` takes an uploaded photo and returns live products that look alike.
+- `GET /api/trends` returns the TrendGraph numbers.
+- `GET /api/verification` and `POST /api/verification` show and request the badge. `GET /api/admin/verifications` and `POST /api/admin/verifications/{owner_key}` need the `X-Admin-Key` header that matches `ADMIN_KEY`.
+
+A browser identifies itself with the `X-ZimShop-Client` header, a random id kept in localStorage. A signed-in account uses a bearer token instead.
 
 ## Production
 
-Set `APP_ENV=production`, `DATABASE_URL`, `CORS_ORIGINS` as exact HTTPS origins, and one AI key. Run `npm run build` for the frontend in `dist`. Product links (`/product/{id}`) must reach the API, so add a rewrite from `/product/*` to the API service.
+Set `APP_ENV=production`, `DATABASE_URL`, `CORS_ORIGINS` as exact HTTPS origins, one AI key and, if a person should approve badges, `ADMIN_KEY`. Run `npm run build` for the frontend in `dist`. Product links (`/product/{id}`) must reach the API, so add a rewrite from `/product/*` to the API service.
