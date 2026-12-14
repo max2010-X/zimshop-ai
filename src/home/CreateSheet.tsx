@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ImagePlus, Loader2, Send, X } from "lucide-react";
+import { absolute, createPost, loadProducts, money, uploadPhoto, type FeedPost, type WsProduct } from "../workspace/api";
+
+/** A small card in the middle of the screen. It posts to the public feed. */
+export function CreateSheet({ onClose, onPosted }: { onClose: () => void; onPosted: (post: FeedPost) => void }) {
+  const [body, setBody] = useState("");
+  const [media, setMedia] = useState<string | null>(null);
+  const [productId, setProductId] = useState("");
+  const [products, setProducts] = useState<WsProduct[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    void loadProducts().then(setProducts).catch(() => undefined);
+  }, []);
+
+  async function upload(file: File) {
+    setUploading(true);
+    setError("");
+    try {
+      setMedia(await uploadPhoto(file));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "The photo did not upload.");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function submit() {
+    if (busy) return;
+    if (!body.trim() && !media) {
+      setError("Write something or add a photo.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const post = await createPost({ body: body.trim(), media_url: media, product_id: productId || null });
+      onPosted(post);
+      onClose();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not post.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return createPortal(
+    <div className="sheet-scrim" role="dialog" aria-modal="true" aria-label="Create a post"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="sheet auth-sheet">
+        <header className="sheet-head">
+          <h2>Create post</h2>
+          <button className="icon-button" type="button" aria-label="Close" onClick={onClose}><X size={18} /></button>
+        </header>
+        <div className="sheet-body ws">
+          <textarea value={body} onChange={(event) => setBody(event.target.value)} rows={4} maxLength={1000}
+            placeholder="What are you selling today? Add the price and the town." />
+          {media && (
+            <div className="composer-photo">
+              <img src={absolute(media)} alt="" />
+              <button type="button" aria-label="Remove photo" onClick={() => setMedia(null)}>✕</button>
+            </div>
+          )}
+          {products.length > 0 && (
+            <label>Attach a product
+              <select value={productId} onChange={(event) => setProductId(event.target.value)}>
+                <option value="">No product attached</option>
+                {products.map((product) => (
+                  <option key={product.id} value={product.id}>{product.name} · {money(product.price)}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden
+            onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
+          <div className="ws-actions wrap">
+            <button className="ws-button ghost small" type="button" disabled={uploading}
+              onClick={() => fileRef.current?.click()}>
+              {uploading ? <Loader2 className="spin" size={14} /> : <ImagePlus size={14} />} Photo
+            </button>
+            <button className="ws-button small" type="button" disabled={busy || uploading}
+              onClick={() => void submit()}>
+              {busy ? <Loader2 className="spin" size={14} /> : <Send size={14} />} Post
+            </button>
+          </div>
+          {error && <p className="ws-error">{error}</p>}
+          <p className="ws-muted">The post goes to the public feed. Buyers open WhatsApp from the product card.</p>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
