@@ -1,4 +1,4 @@
-/* The bottom navigation: Home, Reels, AI, Store, Profile. Loaded on every screen. */
+/* The bottom navigation: Home, Reels, AI, Store, Profile. All five are the same size. */
 
 .bottom-nav {
   position: fixed;
@@ -7,10 +7,10 @@
   bottom: 0;
   z-index: 45;
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   justify-content: space-around;
   gap: 2px;
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  padding: 7px 6px calc(7px + env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--bg) 94%, transparent);
   border-top: 1px solid var(--line-soft);
   backdrop-filter: blur(14px);
@@ -21,6 +21,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
   padding: 4px 2px;
   border: 0;
@@ -33,24 +34,13 @@
   cursor: pointer;
 }
 .bottom-nav .nav-item span { line-height: 1.1; }
+.bottom-nav .nav-item:hover { color: var(--text); }
 .bottom-nav .nav-item.active { color: var(--text); }
 .bottom-nav .nav-item.active svg { color: var(--lime); }
-.bottom-nav .nav-ai { flex: 0 0 62px; gap: 2px; transform: translateY(-12px); }
-.nav-ai-dot {
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  background: var(--lime);
-  color: var(--lime-ink);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, .38);
-}
-.nav-ai-label { font-size: 10.5px; font-weight: 800; color: var(--text); }
-.bottom-nav .nav-ai:hover .nav-ai-dot { filter: brightness(1.06); }
+:root[data-theme="light"] .bottom-nav .nav-item.active svg { color: var(--accent); }
 
 /* Room for the bar at the bottom of every screen. */
-.ws { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.ws { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
 
 @media (min-width: 720px) {
   .bottom-nav {
