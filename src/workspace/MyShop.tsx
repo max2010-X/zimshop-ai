@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check, Copy, Fingerprint, Loader2, Megaphone, Pencil, Send, ShieldCheck, Sparkles, Star, TrendingUp,
-  ExternalLink, Share2,
+  BadgeCheck, Check, Copy, Fingerprint, Loader2, Megaphone, Pencil, Send, ShieldCheck, Sparkles, Star,
+  TrendingUp, ExternalLink, Share2,
 } from "lucide-react";
 import { WorkspaceShell } from "./Shell";
 import { copyText, openShare, tiktokShare, whatsappShare } from "./share";
 import {
-  absolute, loadOrders, loadProducts, loadShop, makeAd, makeCaptions, money, saveShop, uploadPhoto,
-  type Ad, type Caption, type Shop, type WsOrder, type WsProduct,
+  absolute, loadOrders, loadProducts, loadShop, loadVerification, makeAd, makeCaptions, money,
+  requestVerification, saveShop, uploadPhoto,
+  type Ad, type Caption, type Shop, type Verification, type WsOrder, type WsProduct,
 } from "./api";
 
 type Tab = "overview" | "captions" | "ads" | "advisor" | "settings";
@@ -127,6 +128,7 @@ export function MyShop() {
             <h2>{shop.shop_name || "My Shop"}</h2>
             <p>{[shop.town, shop.phone].filter(Boolean).join(" · ") || "Add your town and phone in Settings"}</p>
             <div className="shop-badges">
+              {shop.verified && <span className="badge"><BadgeCheck size={13} /> Verified shop</span>}
               <span className="badge"><Star size={13} /> {shop.rating.toFixed(1)}</span>
               <span className="badge"><TrendingUp size={13} /> {shop.sales} sales</span>
               {shop.trust && shop.trust.score ? (
@@ -153,7 +155,8 @@ export function MyShop() {
         {loading ? (
           <p className="ws-loading"><Loader2 className="spin" size={18} /> Loading your shop…</p>
         ) : tab === "overview" ? (
-          <Overview stats={stats} busiest={busiest} products={products} orders={orders} />
+          <Overview stats={stats} busiest={busiest} products={products} orders={orders}
+            onVerified={() => { void loadShop().then(setShop).catch(() => undefined); }} />
         ) : tab === "captions" ? (
           <Captions products={products} />
         ) : tab === "ads" ? (
@@ -168,11 +171,12 @@ export function MyShop() {
   );
 }
 
-function Overview({ stats, busiest, products, orders }: {
+function Overview({ stats, busiest, products, orders, onVerified }: {
   stats: { today: number; week: number; month: number; sales: number; top?: WsProduct; days: { label: string; total: number }[] };
   busiest: number;
   products: WsProduct[];
   orders: WsOrder[];
+  onVerified: () => void;
 }) {
   const views = products.reduce((total, product) => total + product.views, 0);
   return (
@@ -216,7 +220,66 @@ function Overview({ stats, busiest, products, orders }: {
           <p className="ws-muted">No products yet. Add one in My Products.</p>
         )}
       </section>
+
+      <VerificationCard onVerified={onVerified} />
     </div>
+  );
+}
+
+function VerificationCard({ onVerified }: { onVerified: () => void }) {
+  const [check, setCheck] = useState<Verification | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    void loadVerification()
+      .then((body) => live && setCheck(body))
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+
+  async function ask() {
+    setBusy(true);
+    setError("");
+    try {
+      setCheck(await requestVerification());
+      onVerified();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not send the request.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!check) return null;
+  const status = check.status;
+
+  return (
+    <section className="ws-card">
+      <header>
+        <h3>Verified shop badge</h3>
+        <span className="badge">
+          <ShieldCheck size={12} />
+          {status === "verified" ? "Verified" : status === "pending" ? "Waiting for review" : status === "rejected" ? "Not approved" : "Not verified"}
+        </span>
+      </header>
+      <ul className="check-list">
+        {check.checks.map((item) => (
+          <li key={item.name} className={item.ok ? "ok" : "bad"}>{item.ok ? "✓" : "•"} {item.name}</li>
+        ))}
+      </ul>
+      {check.note && <p className="ws-muted">{check.note}</p>}
+      {status !== "verified" && (
+        <button className="ws-button" type="button" disabled={busy || !check.ready} onClick={() => void ask()}>
+          {busy ? <Loader2 className="spin" size={16} /> : <BadgeCheck size={16} />}
+          {status === "pending" ? "Ask again" : "Ask for the badge"}
+        </button>
+      )}
+      {status !== "verified" && !check.ready && <p className="ws-muted">Finish every check first.</p>}
+      {check.moderator && status === "pending" && <p className="ws-muted">A moderator checks the shop by hand.</p>}
+      {error && <p className="ws-error">{error}</p>}
+    </section>
   );
 }
 
