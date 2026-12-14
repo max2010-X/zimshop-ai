@@ -2,7 +2,8 @@
 
 The API serves three things:
 - the ChatGPT-style assistant at /api/v1/chat,
-- the shop workspace (shop, products, investigations and WhatsApp enquiries),
+- the shop workspace (shop, products, saved items and WhatsApp enquiries),
+- accounts, reviews and merchant TrustScore,
 - public product pages at /product/{id}.
 """
 import logging
@@ -17,10 +18,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from .accounts import router as accounts_router
 from .assistant import router as assistant_router
 from .database import Base, engine
 from .media import UPLOAD_DIR
 from .product_page import router as product_page_router
+from .trust import router as trust_router
 from .workspaces import router as workspace_router
 
 production_mode = os.getenv("APP_ENV", "production").strip().casefold() == "production"
@@ -28,18 +31,24 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="ZimShop AI API",
-    version="3.0.0",
+    version="3.1.0",
     docs_url=None if production_mode else "/docs",
     redoc_url=None if production_mode else "/redoc",
     openapi_url=None if production_mode else "/openapi.json",
 )
 
 default_origins = "http://localhost:4176,http://localhost:5173"
-allowed_origins = [
-    origin.strip()
-    for origin in os.getenv("CORS_ORIGINS", default_origins).split(",")
-    if origin.strip()
-]
+# The public site is always allowed, even if CORS_ORIGINS was set before the
+# domain existed. Buyers on zimshopai.co.zw must reach the API.
+SITE_ORIGINS = ("https://zimshopai.co.zw", "https://www.zimshopai.co.zw")
+allowed_origins = list(dict.fromkeys([
+    *SITE_ORIGINS,
+    *[
+        origin.strip()
+        for origin in os.getenv("CORS_ORIGINS", default_origins).split(",")
+        if origin.strip()
+    ],
+]))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
@@ -49,7 +58,9 @@ app.add_middleware(
 )
 
 app.include_router(assistant_router)
+app.include_router(accounts_router)
 app.include_router(workspace_router)
+app.include_router(trust_router)
 app.include_router(product_page_router)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="product-images")
 
