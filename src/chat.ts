@@ -13,6 +13,10 @@ export type Product = {
   stock: string;
   buy_url: string;
   chat_url: string;
+  business_id?: string;
+  business_avatar?: string | null;
+  business_url?: string;
+  product_url?: string;
 };
 
 export type Message = {

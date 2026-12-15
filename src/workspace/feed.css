@@ -26,11 +26,13 @@
   width: 38px; height: 38px;
   display: grid; place-items: center;
   border-radius: 50%;
+  overflow: hidden;
   background: var(--lime);
   color: var(--lime-ink);
   font-weight: 800;
   font-size: 16px;
 }
+.feed-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; border-radius: 50%; }
 .feed-who { min-width: 0; flex: 1; }
 .feed-who strong { display: inline-flex; align-items: center; gap: 5px; font-size: 14.5px; letter-spacing: -.02em; }
 .feed-who p { margin: 2px 0 0; color: var(--muted); font-size: 11.5px; }
