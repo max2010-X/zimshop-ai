@@ -1,6 +1,7 @@
 /* The home page and the profile. Same black, lime and white. The bottom bar is in nav.css. */
 
 .home {
+  overflow-y: auto;
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
