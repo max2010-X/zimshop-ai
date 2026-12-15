@@ -102,6 +102,23 @@ def migrate_orders_schema(engine: Engine) -> None:
         connection.exec_driver_sql("UPDATE shop_orders SET status = 'completed' WHERE status = 'delivered'")
 
 
+def migrate_accounts_schema(engine: Engine) -> None:
+    """Give older accounts the business or creator type."""
+    inspector = inspect(engine)
+    if not inspector.has_table("shop_accounts"):
+        return
+    columns = {column["name"] for column in inspector.get_columns("shop_accounts")}
+    if "account_type" in columns:
+        return
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "ALTER TABLE shop_accounts ADD COLUMN account_type VARCHAR(10) NOT NULL DEFAULT 'business'"
+        )
+        connection.exec_driver_sql(
+            "UPDATE shop_accounts SET account_type = 'creator' WHERE role = 'buyer'"
+        )
+
+
 def migrate_bot_product_image_schema(engine: Engine) -> None:
     inspector = inspect(engine)
     with engine.begin() as connection:
