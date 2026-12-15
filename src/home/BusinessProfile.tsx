@@ -51,7 +51,9 @@ export function BusinessProfile({ account }: { account: Account }) {
           <div className="biz-logo">
             {shop?.logo_url
               ? <img src={absolute(shop.logo_url)} alt="" />
-              : <span>{name.slice(0, 1).toUpperCase()}</span>}
+              : account.avatar_url
+                ? <img src={absolute(account.avatar_url)} alt="" />
+                : <span>{name.slice(0, 1).toUpperCase()}</span>}
           </div>
           <div className="biz-id">
             <h2>{name}{shop?.verified && <BadgeCheck className="tick" size={16} />}</h2>
@@ -144,7 +146,7 @@ export function BusinessProfile({ account }: { account: Account }) {
 }
 
 function ProfileSettingsFor({ account, onClose }: { account: Account; onClose: () => void }) {
-  return <ProfileSettings account={{ name: account.name, account_type: account.account_type }} onClose={onClose} />;
+  return <ProfileSettings account={account} onClose={onClose} />;
 }
 
 export function ProfileLoading() {
