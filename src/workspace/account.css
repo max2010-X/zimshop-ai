@@ -1,5 +1,7 @@
 /* The account card: sign in, sign up and the account type choice. */
 
+.account-avatar { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; object-position: center; flex: 0 0 auto; }
+
 .account-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .account-head h3 { margin: 0; font-size: 20px; letter-spacing: -.03em; }
 .account-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }

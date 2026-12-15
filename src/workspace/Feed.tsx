@@ -231,7 +231,11 @@ function PostCard({ post, onChanged, onDeleted }: {
   return (
     <article className="feed-post">
       <header className="feed-post-head">
-        <div className="feed-avatar" aria-hidden="true">{(post.shop_name || post.author).slice(0, 1).toUpperCase()}</div>
+        <div className="feed-avatar">
+          {post.avatar_url
+            ? <img src={absolute(post.avatar_url)} alt={`${post.shop_name || post.author} profile photo`} loading="lazy" />
+            : (post.shop_name || post.author).slice(0, 1).toUpperCase()}
+        </div>
         <div className="feed-who">
           <strong>
             {post.shop_name || post.author}

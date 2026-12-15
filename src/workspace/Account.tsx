@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Clapperboard, Loader2, LogOut, Store, UserRound } from "lucide-react";
 import {
-  getAccount, readToken, signIn, signOut, signUp,
+  absolute, getAccount, readToken, signIn, signOut, signUp,
   updateAccount, writeToken, type Account, type AccountType,
 } from "./api";
 import "./account.css";
@@ -52,7 +52,9 @@ export function AccountButton() {
   return (
     <>
       <button className="ws-button ghost small" type="button" onClick={() => setOpen(true)}>
-        <UserRound size={14} />
+        {account?.avatar_url
+          ? <img className="account-avatar" src={absolute(account.avatar_url)} alt="" />
+          : <UserRound size={14} />}
         {!ready ? "Account" : account ? account.name.split(" ")[0] || "Account" : "Sign in"}
       </button>
       {open && createPortal(
