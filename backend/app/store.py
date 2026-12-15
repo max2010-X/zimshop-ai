@@ -10,7 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
 
 from .database import get_session
@@ -30,7 +30,8 @@ def store_products(
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     """Live products from all shops, with the shop name for the card."""
-    stmt = select(ShopProduct).where(ShopProduct.status == "live", ShopProduct.stock > 0)
+    # Show every live listing, even when stock is 0, so new shops show all their products.
+    stmt = select(ShopProduct).where(ShopProduct.status == "live")
     needle = q.strip()
     if needle:
         like = f"%{needle}%"
@@ -45,7 +46,11 @@ def store_products(
         stmt = stmt.where(ShopProduct.category == wanted)
 
     rows = list(session.scalars(
-        stmt.order_by(ShopProduct.views.desc(), ShopProduct.created_at.desc()).limit(max(1, min(limit, 100)))
+        stmt.order_by(
+            case((ShopProduct.stock > 0, 0), else_=1).asc(),
+            ShopProduct.views.desc(),
+            ShopProduct.created_at.desc(),
+        ).limit(max(1, min(limit, 100)))
     ))
     products: list[dict[str, Any]] = []
     for product in rows:

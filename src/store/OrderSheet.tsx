@@ -56,7 +56,7 @@ export function OrderSheet({ picked, onClose, onNotice }: { picked: Picked; onCl
           <p className="store-sheet-price">{price} <small>from {shop}</small></p>
           <p className="ws-meta">
             {picked.kind === "real"
-              ? `${picked.item.town || "Zimbabwe"} · ${picked.item.stock} left${picked.item.verified ? " · Verified shop" : ""}`
+              ? `${picked.item.town || "Zimbabwe"} · ${picked.item.stock > 0 ? `${picked.item.stock} left` : "Out of stock"}${picked.item.verified ? " · Verified shop" : ""}`
               : `${picked.item.town} · Demo product · ${picked.item.rating} stars`}
           </p>
           {picked.kind === "real" && picked.item.shop_id && (

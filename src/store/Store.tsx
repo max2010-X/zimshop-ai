@@ -109,7 +109,7 @@ export function Store() {
                       <span>{item.shop_name}{item.verified && <BadgeCheck className="tick" size={13} />}</span>
                     </p>
                     <p className="store-retail">{money(item.price)}</p>
-                    <p className="store-town">{item.town || "Zimbabwe"} · {item.stock} left</p>
+                    <p className="store-town">{item.town || "Zimbabwe"} · {item.stock > 0 ? `${item.stock} left` : "Out of stock"}</p>
                     <span className="store-order">Place order</span>
                   </div>
                 </button>
