@@ -120,7 +120,7 @@ export function Reels() {
 
         {!loading && DEMO_REELS.map((reel) => (
           <ReelCard key={reel.id} reelId={reel.id} active={currentId === reel.id}
-            poster={null} video={null} art={reel.art}
+            poster={null} video={null} art={reel.art} avatarUrl={reel.avatar}
             shop={reel.shop} town={reel.town} verified={reel.verified} at="Just now"
             caption={reel.caption} price={reel.price} productName={null} productLink={null}
             likes={reel.likes + (likedDemo.has(reel.id) ? 1 : 0)} liked={likedDemo.has(reel.id)} demo

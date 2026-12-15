@@ -15,6 +15,9 @@ const PHOTO = {
   sneakers: "https://images.pexels.com/photos/6748242/pexels-photo-6748242.jpeg?auto=compress&cs=tinysrgb&w=900",
   denim: "https://images.unsplash.com/photo-1551537482-f2075a1d41f2?auto=format&fit=crop&w=900&q=75",
   phone: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=900&q=75",
+  avatar1: "https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg?auto=compress&cs=tinysrgb&w=200",
+  avatar2: "https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=200",
+  avatar3: "https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=200",
 };
 
 export type DemoPost = {
@@ -23,6 +26,8 @@ export type DemoPost = {
   town: string;
   at: string;
   verified: boolean;
+  /** A free stock profile photo (Pexels). */
+  avatar: string;
   art: DemoArt;
   price: string;
   caption: string;
@@ -40,6 +45,7 @@ export const DEMO_POSTS: DemoPost[] = [
     town: "Harare",
     at: "2h ago",
     verified: true,
+    avatar: PHOTO.avatar1,
     art: { url: PHOTO.sneakers, emoji: "👟" },
     price: "$45",
     caption: "Step up your style with these purple and white sneakers. Comfort. Quality. Great price.",
@@ -58,6 +64,7 @@ export const DEMO_POSTS: DemoPost[] = [
     town: "Bulawayo",
     at: "5h ago",
     verified: true,
+    avatar: PHOTO.avatar2,
     art: { url: PHOTO.denim, emoji: "🧥" },
     price: "$18",
     caption: "Denim jackets just landed. Strong cloth, real pockets, sizes for men and women.",
@@ -76,6 +83,7 @@ export const DEMO_POSTS: DemoPost[] = [
     town: "Harare",
     at: "8h ago",
     verified: false,
+    avatar: PHOTO.avatar3,
     art: { url: PHOTO.phone, emoji: "📱" },
     price: "$120",
     caption: "New phone, sealed box, charger inside. Test it before you pay.",
@@ -92,6 +100,7 @@ export type DemoReel = {
   shop: string;
   town: string;
   verified: boolean;
+  avatar: string;
   art: DemoArt;
   caption: string;
   price: string;
@@ -105,6 +114,7 @@ export const DEMO_REELS: DemoReel[] = [
     shop: "Fashion Hub",
     town: "Bulawayo",
     verified: true,
+    avatar: PHOTO.avatar2,
     art: { url: PHOTO.denim, emoji: "🧥" },
     caption: "Denim jackets in stock today. Sizes for men and women, strong cloth.",
     price: "$18",
@@ -116,6 +126,7 @@ export const DEMO_REELS: DemoReel[] = [
     shop: "ZimShop AI",
     town: "Harare",
     verified: true,
+    avatar: PHOTO.avatar1,
     art: { url: PHOTO.sneakers, emoji: "👟" },
     caption: "Purple and white sneakers, fresh stock today. Sizes 6 to 11.",
     price: "$45",
@@ -127,6 +138,7 @@ export const DEMO_REELS: DemoReel[] = [
     shop: "Tech Zone",
     town: "Harare",
     verified: false,
+    avatar: PHOTO.avatar3,
     art: { url: PHOTO.phone, emoji: "📱" },
     caption: "Unboxing the phone buyers ask for most. Charger and case included.",
     price: "$120",
@@ -137,7 +149,10 @@ export const DEMO_REELS: DemoReel[] = [
 
 /** Every demo photo, so the browser can start loading them when the site opens. */
 export const DEMO_PHOTOS: string[] = [
-  ...new Set([...DEMO_POSTS.map((post) => post.art.url), ...DEMO_REELS.map((reel) => reel.art.url)]),
+  ...new Set([
+    ...DEMO_POSTS.flatMap((post) => [post.art.url, post.avatar]),
+    ...DEMO_REELS.flatMap((reel) => [reel.art.url, reel.avatar]),
+  ]),
 ];
 
 export type Story = {

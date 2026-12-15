@@ -21,7 +21,11 @@ export function DemoCard({ post, following, liked, saved, onFollow, onLike, onSa
   return (
     <article className="home-post">
       <header className="post-head">
-        <span className="post-avatar">{post.shop.slice(0, 1).toUpperCase()}</span>
+        <span className="post-avatar">
+          {post.avatar
+            ? <img src={post.avatar} alt={`${post.shop} profile photo`} loading="eager" decoding="async" />
+            : post.shop.slice(0, 1).toUpperCase()}
+        </span>
         <div className="post-who">
           <strong>{post.shop}{post.verified && <BadgeCheck className="tick" size={15} />}</strong>
           <p>{post.at} · {post.town} · <span className="demo-chip">Demo</span></p>
