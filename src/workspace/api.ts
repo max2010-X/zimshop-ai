@@ -1,7 +1,8 @@
 import { apiBase } from "../api";
-import type { Shop, WsProduct, OrderStatus, WsOrder, AccountType, Account, StoreProduct, Trust, SavedItem, Review, FeedPost, FeedMe, SnapMatch, Trends, Verification, Caption, Ad } from "./apiTypes";
+import type { Shop, WsProduct, OrderStatus, WsOrder, Trust, SavedItem, Review, FeedPost, FeedMe, SnapMatch, Trends, Verification, Caption, Ad } from "./apiTypes";
 
 export * from "./apiTypes";
+export * from "./apiAuth";
 
 const CLIENT_KEY = "zimshop.client.v1";
 const TOKEN_KEY = "zimshop.token.v1";
@@ -39,7 +40,7 @@ export function writeToken(value: string | null): void {
   window.dispatchEvent(new Event("zimshop:account"));
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = readToken();
   const response = await fetch(`${apiBase}${path}`, {
     ...init,
@@ -62,30 +63,6 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
-export const getAccount = () => request<{ account: Account | null }>("/api/auth/me");
-export const signUp = (phone: string, password: string, name: string, accountType: AccountType) =>
-  request<{ token: string; account: Account }>("/api/auth/register", {
-    method: "POST",
-    body: JSON.stringify({
-      phone, password, name,
-      role: accountType === "business" ? "seller" : "buyer",
-      account_type: accountType,
-    }),
-  });
-export const updateAccount = (patch: { name?: string; account_type?: AccountType }) =>
-  request<{ account: Account }>("/api/auth/me", { method: "PATCH", body: JSON.stringify(patch) });
-
-export const loadStore = (q = "", category = "") =>
-  request<{ products: StoreProduct[]; categories: string[]; live: number }>(
-    `/api/store/products?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`,
-  );
-export const signIn = (phone: string, password: string) =>
-  request<{ token: string; account: Account }>("/api/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ phone, password }),
-  });
-export const signOut = () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
-
 export const loadSaved = () => request<{ saved: SavedItem[] }>("/api/saved");
 export const saveProduct = (product_id: string, alert_price: number | null = null) =>
   request<SavedItem>("/api/saved", { method: "POST", body: JSON.stringify({ product_id, alert_price }) });
@@ -100,7 +77,7 @@ export const postReview = (order_id: string, rating: number, comment: string) =>
   });
 
 export const loadFeed = () => request<{ posts: FeedPost[]; me: FeedMe }>("/api/feed");
-export const createPost = (post: { body?: string; media_url?: string | null; link_url?: string | null; product_id?: string | null }) =>
+export const createPost = (post: { body?: string; media_url?: string | null; link_url?: string | null; audio_url?: string | null; audio_title?: string; product_id?: string | null }) =>
   request<FeedPost>("/api/feed", { method: "POST", body: JSON.stringify(post) });
 export const deletePost = (id: string) => request<void>(`/api/feed/${id}`, { method: "DELETE" });
 export const likePost = (id: string) => request<FeedPost>(`/api/feed/${id}/like`, { method: "POST" });
