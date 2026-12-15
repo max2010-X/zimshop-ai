@@ -105,7 +105,8 @@ export function Store() {
                   <div className="store-info">
                     <p className="store-name">{item.name}</p>
                     <p className="store-shop">
-                      {item.shop_name}{item.verified && <BadgeCheck className="tick" size={13} />}
+                      {item.shop_avatar && <img className="store-shop-img" src={absolute(item.shop_avatar)} alt="" loading="lazy" />}
+                      <span>{item.shop_name}{item.verified && <BadgeCheck className="tick" size={13} />}</span>
                     </p>
                     <p className="store-retail">{money(item.price)}</p>
                     <p className="store-town">{item.town || "Zimbabwe"} · {item.stock} left</p>
