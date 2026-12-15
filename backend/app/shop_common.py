@@ -126,6 +126,12 @@ def wa_link(phone: str, product_name: str, *, product_id: str = "", price: str =
     return whatsapp_url(phone, text)
 
 
+def _full_url(url: str) -> str:
+    if not url:
+        return ""
+    return url if url.startswith("http") else f"{SITE_URL}{url}"
+
+
 def make_card(
     *,
     product_id: str,
@@ -139,7 +145,14 @@ def make_card(
     image_url: str | None,
     stock: str,
     buy_url: str,
+    business_id: str = "",
+    business_avatar: str | None = None,
+    product_url: str = "",
 ) -> dict[str, Any]:
+    business_url = f"/#/business/{business_id}" if business_id else ""
+    item_url = product_url or buy_url
+    if business_id and product_id and not item_url:
+        item_url = f"/#/business/{business_id}?product={product_id}"
     return {
         "id": product_id,
         "source": source,
@@ -151,8 +164,12 @@ def make_card(
         "phone": phone,
         "image_url": image_url,
         "stock": stock,
-        "buy_url": buy_url,
-        "chat_url": wa_link(phone, name, product_id=product_id, price=price, link=buy_url),
+        "buy_url": item_url,
+        "product_url": item_url,
+        "business_id": business_id,
+        "business_avatar": business_avatar,
+        "business_url": business_url,
+        "chat_url": wa_link(phone, name, product_id=product_id, price=price, link=_full_url(item_url or business_url)),
     }
 
 

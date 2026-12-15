@@ -12,14 +12,31 @@ from sqlalchemy.orm import Session
 
 from .shop_help import BUSINESS_WORDS, business_reply, my_orders, my_products, my_shop
 from .shop_listing import SELL_START, listing_turn, start_listing
-from .shop_search import looks_like_search, search
-from .shop_common import find_town
+from .shop_search import browse, looks_like_search, search
+from .shop_common import extract_budget, find_town
 
 __all__ = ["plan_turn", "business_reply", "start_listing"]
+
+BROWSE_WORDS = (
+    "product", "products", "buy", "browse", "store", "marketplace", "available",
+    "show me", "what do you have", "for sale", "selling", "shop", "order",
+)
 
 
 def _shop(text: str) -> dict[str, Any]:
     return {"text": text, "products": [], "listing": None, "provider": "shop"}
+
+
+def _cards_reply(cards: list[dict[str, Any]], town: str, intro: str = "") -> dict[str, Any]:
+    lines = [intro or (f"I found {len(cards)} match(es)" + (f" near {town}" if town else "") + ":")]
+    for number, card in enumerate(cards, start=1):
+        place = f" · {card['town']}" if card.get("town") else ""
+        lines.append(f"{number}. **{card['name']}** · {card['price']}{place} · {card['seller']}")
+    lines.append(
+        "\nTap **Place order** to message the business on WhatsApp. "
+        "Tap **View business** to open the shop and its products."
+    )
+    return {"text": "\n".join(lines), "products": cards, "listing": None, "provider": "shop"}
 
 
 def plan_turn(session: Session, body: Any, message: str) -> dict[str, Any] | None:
@@ -53,22 +70,29 @@ def plan_turn(session: Session, body: Any, message: str) -> dict[str, Any] | Non
     if any(word in lowered for word in ("help my business", "business help", "help me sell", "advise me")):
         return _shop(business_reply(text))
 
-    if looks_like_search(text):
-        cards = search(session, text)
-        town = find_town(text)
-        if not cards:
-            place = town or "your town"
-            return _shop(
-                f"I didn't find it, but I can ask sellers in {place} for you. Want me to post it?\n\n"
-                "1. Search again with another name\n"
-                "2. Sell a product\n"
-                "3. Show me what is selling"
-            )
-        lines = [f"I found {len(cards)} match(es)" + (f" near {town}" if town else "") + ":"]
-        for number, card in enumerate(cards, start=1):
-            place = f" · {card['town']}" if card["town"] else ""
-            lines.append(f"{number}. **{card['name']}** · {card['price']}{place} · {card['seller']}")
-        lines.append("\nTap **Order on WhatsApp** to message the seller. The seller confirms the price and delivery.")
-        return {"text": "\n".join(lines), "products": cards, "listing": None, "provider": "shop"}
+    town = find_town(text)
+    budget = extract_budget(text)
+    browse_intent = any(word in lowered for word in BROWSE_WORDS)
+    wants_search = looks_like_search(text)
+    cards = search(session, text)
+
+    if not cards and (browse_intent or wants_search):
+        cards = browse(session, town, budget)
+        if cards and not browse_intent:
+            intro = "I did not find an exact match. Here are live products from businesses"
+            intro += (f" near {town}" if town else "") + ":"
+            return _cards_reply(cards, town, intro)
+
+    if cards:
+        return _cards_reply(cards, town)
+
+    if wants_search:
+        place = town or "your town"
+        return _shop(
+            f"I didn't find it, but I can ask sellers in {place} for you. Want me to post it?\n\n"
+            "1. Search again with another name\n"
+            "2. Sell a product\n"
+            "3. Show me what is selling"
+        )
 
     return None
