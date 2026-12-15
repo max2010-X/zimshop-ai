@@ -13,6 +13,7 @@ export type ReelProduct = {
 export type Reel = {
   id: string;
   author: string;
+  avatar_url?: string | null;
   shop_name: string;
   town: string;
   verified: boolean;
