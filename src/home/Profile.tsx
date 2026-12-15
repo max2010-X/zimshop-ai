@@ -1,90 +1,153 @@
-import { useEffect, useState } from "react";
-import {
-  BadgeCheck, ChevronRight, Clapperboard, Loader2, Package, ReceiptText, Sparkles, Star, Store, Users,
-} from "lucide-react";
-import { WorkspaceShell } from "../workspace/Shell";
+import { useState } from "react";
+import { Clapperboard, Store } from "lucide-react";
+import { BottomNav } from "./BottomNav";
 import { AccountButton, useAccount } from "../workspace/Account";
-import { absolute, loadOrders, loadProducts, loadShop, type Shop, type WsOrder, type WsProduct } from "../workspace/api";
-import "./home.css";
+import { signOut, updateAccount, writeToken, type AccountType } from "../workspace/api";
+import { BusinessProfile } from "./BusinessProfile";
+import { CreatorProfile } from "./CreatorProfile";
+import "./profile.css";
 
-const LINKS = [
-  { href: "#/shop", label: "My Shop", note: "Name, town, phone and the verified badge", Icon: Store },
-  { href: "#/products", label: "My Products", note: "Add, edit and boost your stock", Icon: Package },
-  { href: "#/orders", label: "My Orders", note: "Enquiries and confirmed sales", Icon: ReceiptText },
-  { href: "#/feed", label: "Feed", note: "Posts, SnapFind, Trends and moderation", Icon: Users },
-  { href: "#/reels", label: "Reels", note: "Short videos with a product on screen", Icon: Clapperboard },
-  { href: "#/chat", label: "Ask ZimShop AI", note: "Find products and prices in plain words", Icon: Sparkles },
-];
-
+/** The signed-in profile: business dashboard or creator page. */
 export function Profile() {
   const { account, ready } = useAccount();
-  const [shop, setShop] = useState<Shop | null>(null);
-  const [products, setProducts] = useState<WsProduct[]>([]);
-  const [orders, setOrders] = useState<WsOrder[]>([]);
-  const [error, setError] = useState("");
+  const [showSettings, setShowSettings] = useState(false);
 
-  useEffect(() => {
-    let live = true;
-    void Promise.all([loadShop(), loadProducts(), loadOrders("seller")])
-      .then(([nextShop, nextProducts, nextOrders]) => {
-        if (!live) return;
-        setShop(nextShop);
-        setProducts(nextProducts);
-        setOrders(nextOrders);
-      })
-      .catch((problem: Error) => live && setError(problem.message));
-    return () => { live = false; };
-  }, []);
+  if (!ready) {
+    return (
+      <div className="store">
+        <header className="store-top">
+          <div className="store-bar">
+            <p className="pro-title">Profile</p>
+            <span className="grow" />
+            <AccountButton />
+          </div>
+        </header>
+        <p className="ws-loading">Loading…</p>
+        <BottomNav active="profile" />
+      </div>
+    );
+  }
 
-  const name = account?.name || shop?.shop_name || "Guest";
-  const sales = orders.filter((order) =>
-    ["confirmed", "preparing", "ready", "completed"].includes(order.status)).length;
+  if (!account) {
+    return (
+      <div className="store">
+        <header className="store-top">
+          <div className="store-bar">
+            <p className="pro-title">Profile</p>
+            <span className="grow" />
+            <AccountButton />
+          </div>
+        </header>
+        <main className="pro-choose">
+          <p className="eyebrow">Your account</p>
+          <h1>Choose your account</h1>
+          <p className="home-sub">One account can switch later. Pick the one you need now.</p>
+          <div className="pro-choose-grid">
+            <button className="pro-choose-card" type="button" onClick={() => window.dispatchEvent(new CustomEvent("open-account"))}>
+              <Store size={26} />
+              <b>Business</b>
+              <span>List products in My Shop and get orders on WhatsApp. Simple like a shop page.</span>
+            </button>
+            <button className="pro-choose-card" type="button" onClick={() => window.dispatchEvent(new CustomEvent("open-account"))}>
+              <Clapperboard size={26} />
+              <b>Creator</b>
+              <span>Post reels and grow followers. Simple like a TikTok profile.</span>
+            </button>
+          </div>
+          <p className="ws-muted">Sign in or create an account to set this up.</p>
+          <div className="pro-choose-sign"><AccountButton /></div>
+        </main>
+        <BottomNav active="profile" />
+      </div>
+    );
+  }
 
   return (
-    <WorkspaceShell navKey="profile" title="Profile" subtitle="Your account, your shop and the shortcuts you need.">
-      <div className="ws-body">
-        {error && <p className="ws-error">{error}</p>}
+    <>
+      {account.account_type === "business"
+        ? <BusinessProfile account={account} onOpenSettings={() => setShowSettings(true)} />
+        : <CreatorProfile account={account} onOpenSettings={() => setShowSettings(true)} />}
+      {showSettings && <ProfileSettings account={account} onClose={() => setShowSettings(false)} />}
+    </>
+  );
+}
 
-        <section className="shop-head">
-          <div className="shop-logo">
-            {shop?.logo_url ? <img src={absolute(shop.logo_url)} alt="" /> : <span className="profile-initial">{name.slice(0, 1).toUpperCase()}</span>}
-          </div>
-          <div className="shop-id">
-            <h2>{name}</h2>
-            <p>{!ready ? "Checking your account…" : account ? account.phone : "You are browsing as a guest"}</p>
-            <div className="shop-badges">
-              {shop?.verified && <span className="badge"><BadgeCheck size={13} /> Verified shop</span>}
-              <span className="badge"><Star size={13} /> {shop?.rating?.toFixed(1) ?? "5.0"}</span>
-              <span className="badge"><Package size={13} /> {products.length} products</span>
-              <span className="badge"><ReceiptText size={13} /> {sales} sales</span>
-            </div>
-          </div>
-          <AccountButton />
-        </section>
+/** Simple settings: switch account type and log out. */
+function ProfileSettings({ account, onClose }: { account: { name: string; phone: string; account_type: AccountType }; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [name, setName] = useState(account.name);
 
-        <div className="profile-links">
-          {LINKS.map(({ href, label, note, Icon }) => (
-            <a key={href} className="profile-link" href={href}>
-              <span className="profile-link-icon"><Icon size={18} /></span>
-              <span>
-                <b>{label}</b>
-                <small>{note}</small>
-              </span>
-              <ChevronRight size={17} />
-            </a>
-          ))}
+  async function switchType(kind: AccountType) {
+    if (busy || kind === account.account_type) return;
+    setBusy(true);
+    setError("");
+    try {
+      await updateAccount({ account_type: kind });
+      window.dispatchEvent(new Event("zimshop:account"));
+      onClose();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not switch the account type.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveName() {
+    if (busy || !name.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await updateAccount({ name: name.trim() });
+      window.dispatchEvent(new Event("zimshop:account"));
+      onClose();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not save the name.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function leave() {
+    try { await signOut(); } catch { /* the token is cleared either way */ }
+    writeToken(null);
+    onClose();
+  }
+
+  return (
+    <div className="sheet-scrim" role="dialog" aria-modal="true" aria-label="Settings"
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="sheet auth-sheet">
+        <header className="sheet-head">
+          <h2>Settings</h2>
+          <button className="icon-button" type="button" aria-label="Close" onClick={onClose}>✕</button>
+        </header>
+        <div className="sheet-body ws">
+          <p className="ws-meta">{account.phone}</p>
+          <label>Your name
+            <input value={name} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <button className="ws-button ghost small" type="button" disabled={busy} onClick={() => void saveName()}>Save name</button>
+
+          <p className="label">Switch account type</p>
+          <div className="type-pair">
+            <button type="button" className={`type-card ${account.account_type === "business" ? "on" : ""}`}
+              disabled={busy} onClick={() => void switchType("business")}>
+              <Store size={18} /><b>Business</b><small>Sell products</small>
+            </button>
+            <button type="button" className={`type-card ${account.account_type === "creator" ? "on" : ""}`}
+              disabled={busy} onClick={() => void switchType("creator")}>
+              <Clapperboard size={18} /><b>Creator</b><small>Post reels</small>
+            </button>
+          </div>
+
+          <a className="ws-button ghost" href="#/orders">My orders</a>
+          <a className="ws-button ghost" href="#/shop">My shop</a>
+          <a className="ws-button ghost" href="#/chat">Chat with AI</a>
+          <button className="ws-button ghost danger" type="button" onClick={() => void leave()}>Log out</button>
+          {error && <p className="ws-error">{error}</p>}
         </div>
-
-        <section className="ws-card">
-          <header><h3>How ZimShop works</h3></header>
-          <p className="ws-muted">
-            An enquiry is not a sale. You agree the price on WhatsApp, then you confirm the order.
-            There is no online payment and no delivery partner inside ZimShop.
-          </p>
-          <p className="ws-muted">Signed in with a phone number, your shop follows you to another phone.</p>
-        </section>
       </div>
-      {!ready && <p className="ws-loading"><Loader2 className="spin" size={16} /> Loading your profile…</p>}
-    </WorkspaceShell>
+    </div>
   );
 }
