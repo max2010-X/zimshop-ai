@@ -19,6 +19,9 @@ class ShopAccount(Base):
     role: Mapped[str] = mapped_column(String(10), nullable=False, default="seller")
     # A business account sells products; a creator account posts reels and videos.
     account_type: Mapped[str] = mapped_column(String(10), nullable=False, default="business")
+    avatar_url: Mapped[str | None] = mapped_column(String(1000))
+    bio: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    invites_sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -66,6 +69,8 @@ class FeedPost(Base):
     kind: Mapped[str] = mapped_column(String(10), nullable=False, default="text")
     body: Mapped[str] = mapped_column(Text, nullable=False, default="")
     media_url: Mapped[str | None] = mapped_column(String(1000))
+    audio_url: Mapped[str | None] = mapped_column(String(1000))
+    audio_title: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     link_url: Mapped[str | None] = mapped_column(String(1000))
     product_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -86,6 +91,7 @@ class FeedComment(Base):
     post_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("feed_posts.id", ondelete="CASCADE"), nullable=False, index=True)
     owner_key: Mapped[str] = mapped_column(String(64), nullable=False)
     author_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    author_avatar: Mapped[str | None] = mapped_column(String(1000))
     body: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
@@ -121,3 +127,13 @@ class BotBusinessProfile(Base):
     support_contact: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     query_retention_days: Mapped[int | None] = mapped_column(Integer, nullable=True, default=90)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class AccountInvite(Base):
+    """One invite link a new account sent on WhatsApp (3 are asked for)."""
+    __tablename__ = "account_invites"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("shop_accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    friend_phone: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
