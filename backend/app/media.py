@@ -1,5 +1,7 @@
-"""Where uploaded product photos are written."""
+"""Where uploaded photos, videos and sounds are written."""
+import os
 from pathlib import Path
 
-UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads"
+_env_dir = os.getenv("UPLOAD_DIR", "").strip()
+UPLOAD_DIR = Path(_env_dir) if _env_dir else Path(__file__).resolve().parents[2] / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

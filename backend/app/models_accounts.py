@@ -129,6 +129,17 @@ class BotBusinessProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class MediaBlob(Base):
+    """One uploaded photo, video or sound kept in the database so it survives restarts."""
+    __tablename__ = "media_blobs"
+
+    path: Mapped[str] = mapped_column(String(400), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(120), nullable=False, default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class AccountInvite(Base):
     """One invite link a new account sent on WhatsApp (3 are asked for)."""
     __tablename__ = "account_invites"

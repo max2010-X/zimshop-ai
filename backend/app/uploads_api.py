@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from .accounts import require_account
 from .database import get_session
-from .media import UPLOAD_DIR
+from .media_store import save_upload
 
 router = APIRouter(prefix="/api", tags=["uploads"])
 
@@ -35,11 +35,8 @@ async def _save(file: UploadFile, kinds: dict, limit: int, folder: str, label: s
         raise HTTPException(status_code=413, detail=f"The {label} must be {limit // (1024*1024)} MB or smaller.")
     if not data:
         raise HTTPException(status_code=422, detail="That file is empty.")
-    path = UPLOAD_DIR / folder
-    path.mkdir(parents=True, exist_ok=True)
     name = f"{secrets.token_hex(16)}{ext}"
-    (path / name).write_bytes(data)
-    return f"/uploads/{folder}/{name}"
+    return save_upload(folder, name, data, file.content_type)
 
 
 @router.post("/uploads/avatar", status_code=status.HTTP_201_CREATED)
