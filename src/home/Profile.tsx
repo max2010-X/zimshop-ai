@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Clapperboard, Loader2, LogOut, Store } from "lucide-react";
 import { WorkspaceShell } from "../workspace/Shell";
-import { AccountButton, useAccount } from "../workspace/Account";
-import { signOut, updateAccount, writeToken, type AccountType } from "../workspace/api";
+import { AccountButton, InviteSteps, ProfilePic, useAccount } from "../workspace/Account";
+import { signOut, updateAccount, writeToken, type Account, type AccountType } from "../workspace/api";
 import { BusinessProfile } from "./BusinessProfile";
 import { CreatorProfile } from "./CreatorProfile";
 import "./profile.css";
@@ -56,7 +56,8 @@ function GuestProfile() {
 }
 
 /** The settings card on both profiles: rename, switch type, log out. */
-export function ProfileSettings({ account, onClose }: { account: { name: string; account_type: AccountType }; onClose: () => void }) {
+export function ProfileSettings({ account, onClose }: { account: Account; onClose: () => void }) {
+  const [bio, setBio] = useState(account.bio || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -94,6 +95,16 @@ export function ProfileSettings({ account, onClose }: { account: { name: string;
           <button className="icon-button" type="button" aria-label="Close" onClick={onClose}>✕</button>
         </header>
         <div className="sheet-body ws">
+          <ProfilePic account={account} large />
+          <label>Short bio
+            <input value={bio} onChange={(event) => setBio(event.target.value)} maxLength={160}
+              placeholder="What do you sell or post?" />
+          </label>
+          <button className="ws-button ghost small" type="button" disabled={busy}
+            onClick={() => { setBusy(true); updateAccount({ bio }).then(() => window.dispatchEvent(new Event("zimshop:account"))).catch(() => undefined).finally(() => setBusy(false)); }}>
+            Save bio
+          </button>
+          {!account.invites_done && <InviteSteps />}
           <p className="label">Account type</p>
           <div className="type-pair">
             <button type="button" className={`type-card ${account.account_type === "business" ? "on" : ""}`}
