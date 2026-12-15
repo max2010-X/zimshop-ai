@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Bookmark, Check, Copy, ExternalLink, Loader2, MessageCircle } from "lucide-react";
-import { saveProduct } from "./workspace/api";
+import { Bookmark, Check, Copy, ExternalLink, Loader2, MessageCircle, Store } from "lucide-react";
+import { absolute, saveProduct } from "./workspace/api";
 import type { Product } from "./chat";
 
 type Props = { product: Product; onOpen?: (product: Product) => void };
@@ -10,7 +10,12 @@ export function ProductCard({ product, onOpen }: Props) {
   const [broken, setBroken] = useState(false);
   const [saved, setSaved] = useState<"idle" | "busy" | "done">("idle");
   // Only a shop product has a real id that the server can save.
-  const canSave = Boolean(product.id) && /\/product\//.test(product.buy_url || "");
+  const canSave = Boolean(product.id) && (product.source === "shop" || /\/product\//.test(product.buy_url || ""));
+  const bizUrl = product.business_url || "";
+  const itemUrl = product.product_url || (product.buy_url?.startsWith("/#/") ? product.buy_url : "");
+  const productHref = itemUrl || bizUrl || product.buy_url || "";
+  const externalProduct = /^https?:\/\//.test(productHref);
+  const externalLink = { target: "_blank", rel: "noopener noreferrer" };
 
   async function save() {
     if (saved === "busy" || saved === "done") return;
@@ -24,7 +29,7 @@ export function ProductCard({ product, onOpen }: Props) {
   }
 
   async function copyLink() {
-    const link = product.buy_url || window.location.origin;
+    const link = productHref ? new URL(productHref, window.location.origin).href : window.location.origin;
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -32,37 +37,50 @@ export function ProductCard({ product, onOpen }: Props) {
     } catch { /* clipboard can be blocked */ }
   }
 
+  const media = product.image_url && !broken ? (
+    <img src={product.image_url} alt={product.name} loading="lazy" onError={() => setBroken(true)} />
+  ) : (
+    <span aria-hidden="true">🛍️</span>
+  );
+
   return (
     <article className="product-card">
       <div className="product-media">
-        {product.image_url && !broken ? (
-          <img src={product.image_url} alt={product.name} loading="lazy" onError={() => setBroken(true)} />
-        ) : (
-          <span aria-hidden="true">🛍️</span>
-        )}
+        {productHref ? (
+          <a href={productHref} {...(externalProduct ? externalLink : {})} onClick={() => onOpen?.(product)} aria-label={product.name}>
+            {media}
+          </a>
+        ) : media}
       </div>
 
       <div className="product-info">
-        <h3>{product.name}</h3>
+        <h3>
+          {productHref ? (
+            <a href={productHref} {...(externalProduct ? externalLink : {})} onClick={() => onOpen?.(product)}>{product.name}</a>
+          ) : product.name}
+        </h3>
         <p className="product-price">{product.price}</p>
         <p className="product-meta">
+          {product.business_avatar && <img className="product-avatar" src={absolute(product.business_avatar)} alt="" />}
           {[product.town, product.seller].filter(Boolean).join(" · ")}
         </p>
         {product.stock && <span className="product-stock">{product.stock}</span>}
 
         <div className="product-actions">
           {product.chat_url && (
-            <a className="product-buy" href={product.chat_url} target="_blank" rel="noopener noreferrer"
-              onClick={() => onOpen?.(product)}>
-              <MessageCircle size={13} /> Order on WhatsApp
+            <a className="product-buy" href={product.chat_url} {...externalLink} onClick={() => onOpen?.(product)}>
+              <MessageCircle size={13} /> Place order
             </a>
           )}
-          {product.buy_url && (
-            <a className="product-chat" href={product.buy_url} target="_blank" rel="noopener noreferrer"
-              onClick={() => onOpen?.(product)}>
+          {bizUrl ? (
+            <a className="product-chat" href={bizUrl} onClick={() => onOpen?.(product)}>
+              <Store size={13} /> View business
+            </a>
+          ) : product.buy_url ? (
+            <a className="product-chat" href={product.buy_url} {...externalLink} onClick={() => onOpen?.(product)}>
               View product <ExternalLink size={13} />
             </a>
-          )}
+          ) : null}
           {canSave && (
             <button type="button" className="product-copy" onClick={() => void save()}
               disabled={saved === "busy"}>

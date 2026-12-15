@@ -1,13 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Heart, MessageCircle, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { absolute } from "../workspace/api";
 
 export type ReelArt = { emoji: string; from: string; to: string };
 
-export function ReelCard({ poster, video, art, shop, town, verified, at, caption, price, productName, productLink,
-  likes, liked, demo, avatarUrl, onLike, onDelete, ask }: {
+export function ReelCard({ poster, video, audioUrl, audioTitle, avatarUrl, art, shop, town, verified, at, caption, price, productName, productLink, businessUrl,
+  likes, liked, demo, onLike, onDelete, ask }: {
   poster: string | null;
   video: string | null;
+  audioUrl?: string | null;
+  audioTitle?: string;
+  businessUrl?: string | null;
   avatarUrl?: string | null;
   art?: ReelArt;
   shop: string;
@@ -25,7 +28,27 @@ export function ReelCard({ poster, video, art, shop, town, verified, at, caption
   onDelete?: () => void;
   ask: string;
 }) {
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const musicOnly = Boolean(audioUrl);
+  const hasSound = Boolean(video || audioUrl);
+
+  useEffect(() => {
+    const media = audioRef.current ?? videoRef.current;
+    if (!media) return;
+    media.muted = muted;
+    void media.play().catch(() => {
+      if (!muted) setMuted(true);
+    });
+  }, [muted, video, audioUrl]);
+
+  function toggleSound() {
+    setMuted((value) => !value);
+  }
+
+  const isExternal = /^https?:\/\//.test(productLink || "");
+  const orderHref = productLink || `/?ask=${encodeURIComponent(ask)}`;
 
   async function share() {
     const text = `${shop} on ZimShop AI: ${caption}`;
@@ -43,8 +66,8 @@ export function ReelCard({ poster, video, art, shop, town, verified, at, caption
   return (
     <section className={`reel ${demo ? "demo" : ""}`} aria-label={`${shop} reel`}>
       {video ? (
-        <video className="reel-media" src={absolute(video)} poster={poster ? absolute(poster) : undefined}
-          autoPlay loop muted={muted} playsInline />
+        <video ref={videoRef} className="reel-media" src={absolute(video)} poster={poster ? absolute(poster) : undefined}
+          autoPlay loop muted={musicOnly || muted} playsInline preload="auto" />
       ) : art ? (
         <div className="reel-media reel-art"
           style={{ backgroundImage: `linear-gradient(160deg, ${art.from}, ${art.to})` }}>
@@ -58,6 +81,9 @@ export function ReelCard({ poster, video, art, shop, town, verified, at, caption
         </>
       ) : (
         <div className="reel-media empty"><Sparkles size={30} /></div>
+      )}
+      {audioUrl && (
+        <audio ref={audioRef} className="reel-audio" src={absolute(audioUrl)} autoPlay loop playsInline />
       )}
       <div className="reel-shade" />
 
@@ -74,8 +100,8 @@ export function ReelCard({ poster, video, art, shop, town, verified, at, caption
           <Share2 size={24} />
           <span>Share</span>
         </button>
-        {video && (
-          <button type="button" onClick={() => setMuted((value) => !value)}
+        {hasSound && (
+          <button type="button" onClick={toggleSound}
             aria-label={muted ? "Turn the sound on" : "Turn the sound off"}>
             {muted ? <VolumeX size={23} /> : <Volume2 size={23} />}
             <span>{muted ? "Sound" : "Mute"}</span>
@@ -96,10 +122,11 @@ export function ReelCard({ poster, video, art, shop, town, verified, at, caption
             <strong>{shop}{verified && <BadgeCheck className="tick" size={14} />}</strong>
             <p>{[town, at].filter(Boolean).join(" · ")}{demo ? " · Demo" : ""}</p>
           </div>
-          <a className="post-follow" href="#/shop">Visit</a>
+          <a className="post-follow" href={businessUrl || "#/store"}>Visit</a>
         </div>
 
         <p className="reel-caption">{caption}</p>
+        {musicOnly && <span className="reel-music">♪ {audioTitle || "Sound"}</span>}
 
         {price ? (
           <div className="reel-buy">
@@ -109,8 +136,9 @@ export function ReelCard({ poster, video, art, shop, town, verified, at, caption
               {productName && <small>{productName}</small>}
             </span>
             {productLink ? (
-              <a className="reel-cta whatsapp" href={productLink} target="_blank" rel="noopener noreferrer">
-                Order via WhatsApp
+              <a className="reel-cta whatsapp" href={orderHref}
+                {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                View product · Place order
               </a>
             ) : (
               <a className="reel-cta" href={`/?ask=${encodeURIComponent(ask)}`}>Ask ZimShop AI</a>

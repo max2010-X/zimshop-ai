@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ImagePlus, Loader2, Send, X } from "lucide-react";
-import { absolute, loadProducts, money, uploadPhoto, uploadVideo, type WsProduct } from "../workspace/api";
+import { ImagePlus, Loader2, Music, Send, X } from "lucide-react";
+import { absolute, loadProducts, money, uploadAudio, uploadPhoto, uploadVideo, type WsProduct } from "../workspace/api";
 import { createReel, type Reel } from "./reelsApi";
 
-/** A small card that adds one reel: a cover photo, a caption and an optional MP4 link. */
+/** A small card that adds one reel: a video or a photo, an optional sound, a caption and a product. */
 export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted: (reel: Reel) => void }) {
   const [caption, setCaption] = useState("");
   const [video, setVideo] = useState("");
   const [poster, setPoster] = useState<string | null>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioName, setAudioName] = useState("");
   const [productId, setProductId] = useState("");
   const [products, setProducts] = useState<WsProduct[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
   const videoRef = useRef<HTMLInputElement | null>(null);
+  const audioRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -48,10 +52,24 @@ export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted
     }
   }
 
+  async function uploadAudioFile(file: File) {
+    setUploadingAudio(true);
+    setError("");
+    try {
+      setAudioUrl(await uploadAudio(file));
+      setAudioName(file.name.replace(/\.[^.]+$/, ""));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "The sound did not upload.");
+    } finally {
+      setUploadingAudio(false);
+      if (audioRef.current) audioRef.current.value = "";
+    }
+  }
+
   async function submit() {
     if (busy) return;
     if (!caption.trim() && !poster && !video.trim()) {
-      setError("Add a cover photo, a caption or a video link.");
+      setError("Add a cover photo, a caption or a video.");
       return;
     }
     setBusy(true);
@@ -61,6 +79,8 @@ export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted
         caption: caption.trim(),
         poster_url: poster,
         video_url: video.trim() || null,
+        audio_url: audioUrl,
+        audio_title: audioName,
         product_id: productId || null,
       });
       onPosted(reel);
@@ -91,7 +111,7 @@ export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted
               <button type="button" aria-label="Remove photo" onClick={() => setPoster(null)}>✕</button>
             </div>
           )}
-          <label>Video
+          <label>Video (plays with sound)
             <div className="ws-actions wrap">
               <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden
                 onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadVideoFile(file); }} />
@@ -103,6 +123,22 @@ export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted
             </div>
             <input value={video} onChange={(event) => setVideo(event.target.value)}
               placeholder="Or paste a video link (https://…)" inputMode="url" />
+          </label>
+          <label>Music / sound (for a photo reel)
+            <div className="ws-actions wrap">
+              <input ref={audioRef} type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav" hidden
+                onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAudioFile(file); }} />
+              <button className="ws-button ghost small" type="button" disabled={uploadingAudio}
+                onClick={() => audioRef.current?.click()}>
+                {uploadingAudio ? <Loader2 className="spin" size={14} /> : <Music size={14} />} Upload music
+              </button>
+              {audioUrl && (
+                <button className="ws-button ghost small" type="button"
+                  onClick={() => { setAudioUrl(null); setAudioName(""); }}>
+                  Sound: {audioName || "Added"} ✕
+                </button>
+              )}
+            </div>
           </label>
           {products.length > 0 && (
             <label>Attach a product
@@ -127,7 +163,7 @@ export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted
             </button>
           </div>
           {error && <p className="ws-error">{error}</p>}
-          <p className="ws-muted">A reel plays full screen like TikTok (9:16). Upload a video, or use a photo. MP4 works best.</p>
+          <p className="ws-muted">A reel plays full screen like TikTok (9:16). Upload a video with sound, or a photo with music. MP4 works best.</p>
         </div>
       </div>
     </div>,
