@@ -38,7 +38,7 @@ export function RealCard({ post, following, saved, onFollow, onLike, onComment, 
   return (
     <article className="home-post">
       <header className="post-head">
-        <span className="post-avatar">{shop.slice(0, 1).toUpperCase()}</span>
+        <span className="post-avatar">{post.avatar_url ? <img src={absolute(post.avatar_url)} alt="" /> : shop.slice(0, 1).toUpperCase()}</span>
         <div className="post-who">
           <strong>{shop}{post.verified && <BadgeCheck className="tick" size={15} />}</strong>
           <p>{[whenAgo(post.at), post.town].filter(Boolean).join(" · ")}</p>
@@ -52,6 +52,13 @@ export function RealCard({ post, following, saved, onFollow, onLike, onComment, 
       </header>
 
       {post.body && <p className="post-body"><b>{shop}</b> {post.body}</p>}
+
+      {post.audio_url && (
+        <div className="post-audio">
+          <span className="post-audio-title">{post.audio_title || "Sound"}</span>
+          <audio src={absolute(post.audio_url)} controls preload="metadata" />
+        </div>
+      )}
 
       {post.media_url && (
         <div className="post-media">
@@ -100,7 +107,7 @@ export function RealCard({ post, following, saved, onFollow, onLike, onComment, 
         <a className="post-order whatsapp" href={absolute(post.product.link)} target="_blank" rel="noopener noreferrer">
           <span className="wa-dot" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2a10 10 0 0 0-8.6 15L2 22l5.2-1.4A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20Zm4.5-5.7c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.6.1l-.6.7c-.1.1-.3.2-.5.1a6.5 6.5 0 0 1-1.9-1.2 7.2 7.2 0 0 1-1.3-1.7c-.1-.2 0-.4.1-.5l.5-.6c.1-.2.1-.3 0-.5l-.7-1.6c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.3-.8.8-.8 2s.8 2.3 1 2.5a9.4 9.4 0 0 0 3.7 3.2c1.4.6 1.9.6 2.5.5.4-.1 1.3-.5 1.5-1.1.2-.5.2-1 .1-1.1 0-.1-.1-.2-.2-.3Z" />
+              <path d="M12 2a10 10 0 0 0-8.6 15L2 22l5.2-1.4A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20Zm4.5-5.7c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.6.1l-.6.7c-.1.1-.3.2-.5.1a6.5 6.5 0 0 1-1.9-1.2 7.2 7.2 0 0 1-1.3-1.7c-.1-.2-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.3-.8.8-.8 2s.8 2.3 1 2.5a9.4 9.4 0 0 0 3.7 3.2c1.4.6 1.9.6 2.5.5.4-.1 1.3-.5 1.5-1.1.2-.5.2-1 .1-1.1 0-.1-.1-.2-.2-.3Z" />
             </svg>
           </span>
           <span>
