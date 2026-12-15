@@ -96,10 +96,39 @@ export type StoreProduct = {
   category: string;
   stock: number;
   shop_name: string;
+  shop_id?: string;
   shop_avatar?: string | null;
   verified: boolean;
   boosted: boolean;
   link: string;
+};
+export type BusinessProduct = {
+  id: string;
+  name: string;
+  price: number;
+  compare_price: number | null;
+  photo: string | null;
+  town: string;
+  category: string;
+  stock: number;
+  description: string;
+  link: string;
+  place_url: string;
+};
+export type BusinessPageData = {
+  id: string;
+  shop_name: string;
+  owner_name: string;
+  avatar_url: string | null;
+  verified: boolean;
+  town: string;
+  phone: string;
+  delivery: string;
+  hours: string;
+  rating: number;
+  sales: number;
+  chat_url: string;
+  products: BusinessProduct[];
 };
 export type Trust = {
   score: number;
@@ -132,6 +161,8 @@ export type FeedProduct = {
   photo: string | null;
   town: string;
   link: string;
+  business_id?: string;
+  business_url?: string;
 };
 export type FeedComment = { id: string; author: string; avatar_url?: string | null; body: string; at: string | null; mine: boolean };
 export type FeedPost = {

@@ -4,7 +4,7 @@ import { BottomNav } from "./BottomNav";
 import { ReelCard } from "./ReelCard";
 import { ReelSheet } from "./ReelSheet";
 import { DEMO_REELS, whenAgo } from "./demo";
-import { absolute, money } from "../workspace/api";
+import { money } from "../workspace/api";
 import { deleteReel, likeReel, loadReels, type Reel } from "./reelsApi";
 import "./home.css";
 import "./post.css";
@@ -60,11 +60,12 @@ export function Reels() {
 
         {reels.map((reel) => (
           <ReelCard key={reel.id} poster={reel.poster_url} video={reel.video_url} avatarUrl={reel.avatar_url}
+            audioUrl={reel.audio_url} audioTitle={reel.audio_title} businessUrl={reel.product?.business_url || reel.business_url}
             shop={reel.shop_name || reel.author} town={reel.town} verified={reel.verified}
             at={whenAgo(reel.at)} caption={reel.caption}
             price={reel.product ? money(reel.product.price) : null}
             productName={reel.product?.name ?? null}
-            productLink={reel.product ? absolute(reel.product.link) : null}
+            productLink={reel.product ? reel.product.link : null}
             likes={reel.likes} liked={reel.liked} demo={false}
             onLike={() => void likeReal(reel)}
             onDelete={reel.mine ? () => void remove(reel) : undefined}

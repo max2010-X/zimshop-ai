@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Camera, Check, Loader2, Send } from "lucide-react";
 import { absolute, inviteText, sendInvite, updateAccount, uploadAvatar, waLink, type Account } from "./api";
+import "../home/post.css";
 
 /** The profile picture picker. The photo then shows on every post, reel and product. */
 export function ProfilePic({ account, large = false }: { account: Account; large?: boolean }) {
@@ -24,8 +25,10 @@ export function ProfilePic({ account, large = false }: { account: Account; large
 
   return (
     <div className="profile-pic-row">
-      <span className="post-avatar" style={{ width: large ? 72 : 52, height: large ? 72 : 52 }} aria-hidden="true">
-        {account.avatar_url ? <img src={absolute(account.avatar_url)} alt="" /> : (account.name.slice(0, 1).toUpperCase() || "Z")}
+      <span className="post-avatar" style={{ width: large ? 72 : 52, height: large ? 72 : 52, borderRadius: "50%" }} aria-hidden="true">
+        {account.avatar_url
+          ? <img src={absolute(account.avatar_url)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }} />
+          : (account.name.slice(0, 1).toUpperCase() || "Z")}
       </span>
       <label className="ws-button ghost small">
         {busy ? <Loader2 className="spin" size={14} /> : <Camera size={14} />}

@@ -1,4 +1,4 @@
-import type { Account, AccountType, StoreProduct } from "./apiTypes";
+import type { Account, AccountType, BusinessPageData, StoreProduct } from "./apiTypes";
 import { request, readToken, writeToken } from "./api";
 
 export const getAccount = () => request<{ account: Account | null }>("/api/auth/me");
@@ -43,6 +43,8 @@ export const loadStore = (q = "", category = "") =>
   request<{ products: StoreProduct[]; categories: string[]; live: number }>(
     `/api/store/products?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`,
   );
+export const loadBusiness = (id: string) =>
+  request<BusinessPageData>(`/api/business/${encodeURIComponent(id)}`);
 
 export function hasSavedSignIn(): boolean { return Boolean(readToken()); }
 export async function restoreSession(): Promise<Account | null> {

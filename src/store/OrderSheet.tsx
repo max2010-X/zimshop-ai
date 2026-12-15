@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, Sparkles, X } from "lucide-react";
+import { Loader2, Sparkles, Store as StoreIcon, X } from "lucide-react";
 import { absolute, createOrder, money } from "../workspace/api";
 import type { Picked } from "./Store";
 import "./store.css";
@@ -57,6 +57,12 @@ export function OrderSheet({ picked, onClose, onNotice }: { picked: Picked; onCl
               ? `${picked.item.town || "Zimbabwe"} · ${picked.item.stock} left${picked.item.verified ? " · Verified shop" : ""}`
               : `${picked.item.town} · Demo product · ${picked.item.rating} stars`}
           </p>
+          {picked.kind === "real" && picked.item.shop_id && (
+            <a className="ws-button ghost small" href={`#/business/${picked.item.shop_id}?product=${picked.item.id}`}
+              onClick={onClose}>
+              <StoreIcon size={14} /> View business
+            </a>
+          )}
 
           {picked.kind === "real" ? (
             <>
