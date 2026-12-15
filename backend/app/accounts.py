@@ -30,6 +30,9 @@ router = APIRouter(prefix="/api", tags=["accounts"])
 
 SESSION_DAYS = 60
 ROLES = {"seller", "buyer"}
+# A business account sells products in My Shop. A creator account posts reels and
+# videos. One phone holds one account, and the account can switch type at any time.
+ACCOUNT_TYPES = {"business", "creator"}
 PROFILE_FIELDS = ("shop_name", "town", "phone", "logo_url", "rating", "sales", "ecocash", "delivery", "hours")
 
 
@@ -38,6 +41,12 @@ class RegisterPayload(BaseModel):
     password: str = Field(min_length=6, max_length=128)
     name: str = Field(default="", max_length=120)
     role: str = Field(default="seller", max_length=10)
+    account_type: str = Field(default="", max_length=20)
+
+
+class AccountPatch(BaseModel):
+    name: str | None = Field(default=None, max_length=120)
+    account_type: str | None = Field(default=None, max_length=20)
 
 
 class LoginPayload(BaseModel):
@@ -161,7 +170,17 @@ def account_dict(account: ShopAccount) -> dict[str, Any]:
         "name": account.name,
         "phone": account.phone,
         "role": account.role,
+        "account_type": account.account_type or "business",
     }
+
+
+def _clean_type(value: str | None) -> str | None:
+    kind = (value or "").strip().casefold()
+    return kind if kind in ACCOUNT_TYPES else None
+
+
+def _role_for(kind: str) -> str:
+    return "seller" if kind == "business" else "buyer"
 
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED)
@@ -172,16 +191,18 @@ def register(payload: RegisterPayload, request: Request, session: Session = Depe
     if session.scalar(select(ShopAccount).where(ShopAccount.phone == phone)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That phone already has an account. Log in instead.")
     role = payload.role.strip().casefold() if payload.role.strip().casefold() in ROLES else "seller"
+    kind = _clean_type(payload.account_type) or ("creator" if role == "buyer" else "business")
     account = ShopAccount(
         phone=phone,
         name=payload.name.strip() or "ZimShop user",
-        role=role,
+        role=_role_for(kind),
+        account_type=kind,
         password_hash=hash_password(payload.password),
     )
     session.add(account)
     session.commit()
     session.refresh(account)
-    _claim_browser(session, browser_key(request), account_key(account), role)
+    _claim_browser(session, browser_key(request), account_key(account), account.role)
     token, key = _start_session(session, account)
     return {"token": token, "account": {**account_dict(account), "key": key}}
 
@@ -201,6 +222,24 @@ def login(payload: LoginPayload, request: Request, session: Session = Depends(ge
 def me(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
     account = current_account(request, session)
     return {"account": account_dict(account) if account else None}
+
+
+@router.patch("/auth/me")
+def update_me(payload: AccountPatch, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Rename the account or switch between a business account and a creator account."""
+    account = current_account(request, session)
+    if account is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in first.")
+    if payload.name is not None and payload.name.strip():
+        account.name = payload.name.strip()
+    if payload.account_type is not None:
+        kind = _clean_type(payload.account_type)
+        if kind is None:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose a business account or a creator account.")
+        account.account_type = kind
+        account.role = _role_for(kind)
+    session.commit()
+    return {"account": account_dict(account)}
 
 
 @router.post("/auth/logout")
