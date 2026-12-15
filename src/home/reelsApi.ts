@@ -13,6 +13,15 @@ export type ReelProduct = {
   shop_avatar?: string | null;
 };
 
+export type ReelComment = {
+  id: string;
+  author: string;
+  avatar_url?: string | null;
+  body: string;
+  at: string | null;
+  mine: boolean;
+};
+
 export type Reel = {
   id: string;
   author: string;
@@ -30,6 +39,8 @@ export type Reel = {
   product: ReelProduct | null;
   likes: number;
   liked: boolean;
+  comments?: ReelComment[];
+  comment_count?: number;
   at: string | null;
 };
 
@@ -68,4 +79,6 @@ export const createReel = (reel: {
 }) => request<Reel>("/api/reels", { method: "POST", body: JSON.stringify(reel) });
 
 export const likeReel = (id: string) => request<Reel>(`/api/reels/${id}/like`, { method: "POST" });
+export const commentReel = (id: string, body: string) =>
+  request<Reel>(`/api/reels/${id}/comments`, { method: "POST", body: JSON.stringify({ body }) });
 export const deleteReel = (id: string) => request<void>(`/api/reels/${id}`, { method: "DELETE" });
