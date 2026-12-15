@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BadgeCheck, Bookmark, Heart, MessageCircle, MoreHorizontal, Share2, Sparkles } from "lucide-react";
 import { DEMO_POSTS } from "./demo";
+import { askQuestion } from "./ask";
 
 type DemoPost = (typeof DEMO_POSTS)[number];
 
@@ -74,7 +75,8 @@ export function DemoCard({ post, following, liked, saved, onFollow, onLike, onSa
         </ul>
       )}
 
-      <a className="post-order" href={`/?ask=${encodeURIComponent(post.ask)}`}>
+      <a className="post-order" href="#/chat"
+        onClick={(event) => { event.preventDefault(); askQuestion(post.ask); }}>
         <Sparkles size={16} /> Ask ZimShop AI to find this
         <span aria-hidden="true">›</span>
       </a>

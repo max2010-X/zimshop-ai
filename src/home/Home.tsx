@@ -5,6 +5,7 @@ import { CreateSheet } from "./CreateSheet";
 import { DemoCard } from "./DemoCard";
 import { RealCard } from "./RealCard";
 import { DEMO_POSTS, STORIES, type DemoPost } from "./demo";
+import { askQuestion } from "./ask";
 import { commentPost, likePost, loadFeed, type FeedPost } from "../workspace/api";
 import "./home.css";
 import "./post.css";
@@ -147,7 +148,8 @@ export function Home() {
         <form className="home-search" onSubmit={(event) => {
           event.preventDefault();
           const text = query.trim();
-          window.location.assign(text ? `/?ask=${encodeURIComponent(text)}` : "/#/chat");
+          if (text) askQuestion(text);
+          else window.location.hash = "#/chat";
         }}>
           <Search size={17} />
           <input value={query} onChange={(event) => setQuery(event.target.value)}
@@ -196,7 +198,6 @@ export function Home() {
             onComment={(text) => sendComment(post.id, text)}
             onSave={() => toggleSave(post.id)}
             onShare={() => void share(post.body)}
-            onNotice={setToast}
           />
         ))}
 

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { BadgeCheck, Bookmark, Heart, Loader2, MessageCircle, MoreHorizontal, Send, Share2, Sparkles } from "lucide-react";
 import { whenAgo } from "./demo";
+import { askQuestion } from "./ask";
 import { absolute, money, type FeedPost } from "../workspace/api";
 
-export function RealCard({ post, following, saved, onFollow, onLike, onComment, onSave, onShare, onNotice }: {
+export function RealCard({ post, following, saved, onFollow, onLike, onComment, onSave, onShare }: {
   post: FeedPost;
   following: boolean;
   saved: boolean;
@@ -12,7 +13,6 @@ export function RealCard({ post, following, saved, onFollow, onLike, onComment, 
   onComment: (text: string) => Promise<void>;
   onSave: () => void;
   onShare: () => void;
-  onNotice: (text: string) => void;
 }) {
   const [openComments, setOpenComments] = useState(false);
   const [draft, setDraft] = useState("");
@@ -120,7 +120,8 @@ export function RealCard({ post, following, saved, onFollow, onLike, onComment, 
           <span aria-hidden="true">›</span>
         </a>
       ) : (
-        <button className="post-order" type="button" onClick={() => onNotice("Ask the AI to find this item")}>
+        <button className="post-order" type="button"
+          onClick={() => askQuestion(post.body || `Find products from ${shop}${post.town ? ` in ${post.town}` : ""}`)}>
           <Sparkles size={16} /> Ask ZimShop AI about this
           <span aria-hidden="true">›</span>
         </button>
