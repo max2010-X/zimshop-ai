@@ -46,11 +46,12 @@ export function OrderSheet({ picked, onClose, onNotice }: { picked: Picked; onCl
           <button className="icon-button" type="button" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </header>
         <div className="sheet-body ws">
-          <div className="store-art big"
-            style={picked.kind === "demo" ? { backgroundImage: `linear-gradient(150deg, ${picked.item.from}, ${picked.item.to})` } : undefined}>
-            {picked.kind === "real" && picked.item.photo
-              ? <img src={absolute(picked.item.photo)} alt="" />
-              : <span className="store-emoji" aria-hidden="true">{picked.kind === "demo" ? picked.item.emoji : "🛍️"}</span>}
+          <div className="store-art big">
+            {picked.kind === "real"
+              ? (picked.item.photo
+                ? <img src={absolute(picked.item.photo)} alt={name} />
+                : <span className="store-emoji" aria-hidden="true">🛍️</span>)
+              : <img src={picked.item.photo} alt={`${name} demo photo`} loading="eager" decoding="async" />}
           </div>
           <p className="store-sheet-price">{price} <small>from {shop}</small></p>
           <p className="ws-meta">

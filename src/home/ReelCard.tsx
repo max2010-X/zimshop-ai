@@ -5,7 +5,7 @@ import { absolute } from "../workspace/api";
 import { askQuestion } from "./ask";
 import type { ReelComment } from "./reelsApi";
 
-export type ReelArt = { emoji: string; from: string; to: string };
+export type ReelArt = { url: string; emoji: string };
 export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, avatarUrl, art, shop, town, verified, at, caption, price, productName, productLink, businessUrl,
   likes, liked, demo, onLike, onDelete, ask, comments = [], commentCount = 0, onComment }: {
   reelId: string;
@@ -124,9 +124,8 @@ export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, 
         <video ref={videoRef} className="reel-media" src={absolute(video)} poster={poster ? absolute(poster) : undefined}
           loop muted={musicOnly || muted} playsInline preload="auto" />
       ) : art ? (
-        <div className="reel-media reel-art"
-          style={{ backgroundImage: `linear-gradient(160deg, ${art.from}, ${art.to})` }}>
-          <span className="demo-art-emoji" aria-hidden="true">{art.emoji}</span>
+        <div className="reel-media reel-art">
+          <img src={art.url} alt={`${shop} demo reel photo`} loading="eager" decoding="async" />
           <span className="demo-art-note">Demo reel</span>
         </div>
       ) : poster ? (

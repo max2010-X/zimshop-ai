@@ -123,8 +123,8 @@ export function Store() {
           <div className="store-grid">
             {demo.map((item) => (
               <button key={item.id} type="button" className="store-card" onClick={() => setPicked({ kind: "demo", item })}>
-                <div className="store-art" style={{ backgroundImage: `linear-gradient(150deg, ${item.from}, ${item.to})` }}>
-                  <span className="store-emoji" aria-hidden="true">{item.emoji}</span>
+                <div className="store-art">
+                  <img src={item.photo} alt={`${item.name} demo photo`} loading="eager" decoding="async" />
                   <span className="store-demo">Demo</span>
                 </div>
                 <div className="store-info">

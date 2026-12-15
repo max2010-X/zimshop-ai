@@ -66,8 +66,9 @@
 .post-media { position: relative; background: #000; }
 .post-media img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
 
-/* A demo picture: a soft gradient with the product on it. No image file. */
-.demo-art { aspect-ratio: 4 / 5; display: grid; place-items: center; overflow: hidden; }
+/* A demo picture: a free stock photo loaded from the internet, with a Demo mark. */
+.demo-art { aspect-ratio: 4 / 5; display: grid; place-items: center; overflow: hidden; background: var(--panel); }
+.demo-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .demo-art::before {
   content: "";
   position: absolute;
