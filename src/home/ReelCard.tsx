@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Heart, MessageCircle, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { absolute } from "../workspace/api";
+import { askQuestion } from "./ask";
 
 export type ReelArt = { emoji: string; from: string; to: string };
-
-export function ReelCard({ poster, video, audioUrl, audioTitle, avatarUrl, art, shop, town, verified, at, caption, price, productName, productLink, businessUrl,
+export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, avatarUrl, art, shop, town, verified, at, caption, price, productName, productLink, businessUrl,
   likes, liked, demo, onLike, onDelete, ask }: {
+  reelId: string;
+  active: boolean;
   poster: string | null;
   video: string | null;
   audioUrl?: string | null;
@@ -34,21 +36,50 @@ export function ReelCard({ poster, video, audioUrl, audioTitle, avatarUrl, art, 
   const musicOnly = Boolean(audioUrl);
   const hasSound = Boolean(video || audioUrl);
 
+  // Only the reel on screen plays. When it leaves the screen it pauses.
   useEffect(() => {
-    const media = audioRef.current ?? videoRef.current;
-    if (!media) return;
-    media.muted = muted;
-    void media.play().catch(() => {
-      if (!muted) setMuted(true);
-    });
-  }, [muted, video, audioUrl]);
+    const videoEl = videoRef.current;
+    const audioEl = audioRef.current;
+    if (videoEl) {
+      videoEl.muted = musicOnly || muted;
+      if (active) {
+        void videoEl.play().catch(() => { if (!musicOnly && !muted) setMuted(true); });
+      } else {
+        videoEl.pause();
+      }
+    }
+    if (audioEl) {
+      audioEl.muted = muted;
+      if (active) {
+        void audioEl.play().catch(() => { if (!muted) setMuted(true); });
+      } else {
+        audioEl.pause();
+      }
+    }
+  }, [active, muted, musicOnly, video, audioUrl]);
+
+  useEffect(() => () => {
+    videoRef.current?.pause();
+    audioRef.current?.pause();
+  }, []);
 
   function toggleSound() {
-    setMuted((value) => !value);
+    const next = !muted;
+    const videoEl = videoRef.current;
+    const audioEl = audioRef.current;
+    // Change the sound straight inside the tap, so phone browsers allow it.
+    if (videoEl) {
+      videoEl.muted = musicOnly || next;
+      if (!next && active) void videoEl.play().catch(() => undefined);
+    }
+    if (audioEl) {
+      audioEl.muted = next;
+      if (!next && active) void audioEl.play().catch(() => undefined);
+    }
+    setMuted(next);
   }
 
   const isExternal = /^https?:\/\//.test(productLink || "");
-  const orderHref = productLink || `/?ask=${encodeURIComponent(ask)}`;
 
   async function share() {
     const text = `${shop} on ZimShop AI: ${caption}`;
@@ -64,10 +95,10 @@ export function ReelCard({ poster, video, audioUrl, audioTitle, avatarUrl, art, 
   }
 
   return (
-    <section className={`reel ${demo ? "demo" : ""}`} aria-label={`${shop} reel`}>
+    <section className={`reel ${demo ? "demo" : ""}`} data-reel-id={reelId} aria-label={`${shop} reel`}>
       {video ? (
         <video ref={videoRef} className="reel-media" src={absolute(video)} poster={poster ? absolute(poster) : undefined}
-          autoPlay loop muted={musicOnly || muted} playsInline preload="auto" />
+          loop muted={musicOnly || muted} playsInline preload="auto" />
       ) : art ? (
         <div className="reel-media reel-art"
           style={{ backgroundImage: `linear-gradient(160deg, ${art.from}, ${art.to})` }}>
@@ -83,7 +114,7 @@ export function ReelCard({ poster, video, audioUrl, audioTitle, avatarUrl, art, 
         <div className="reel-media empty"><Sparkles size={30} /></div>
       )}
       {audioUrl && (
-        <audio ref={audioRef} className="reel-audio" src={absolute(audioUrl)} autoPlay loop playsInline />
+        <audio ref={audioRef} className="reel-audio" src={absolute(audioUrl)} loop playsInline preload="auto" />
       )}
       <div className="reel-shade" />
 
@@ -92,7 +123,8 @@ export function ReelCard({ poster, video, audioUrl, audioTitle, avatarUrl, art, 
           <Heart size={25} fill={liked ? "currentColor" : "none"} />
           <span>{likes}</span>
         </button>
-        <a href="#/chat" aria-label="Ask about this reel">
+        <a href="#/chat" aria-label="Ask about this reel"
+          onClick={(event) => { event.preventDefault(); askQuestion(ask); }}>
           <MessageCircle size={25} />
           <span>Ask</span>
         </a>
@@ -136,16 +168,18 @@ export function ReelCard({ poster, video, audioUrl, audioTitle, avatarUrl, art, 
               {productName && <small>{productName}</small>}
             </span>
             {productLink ? (
-              <a className="reel-cta whatsapp" href={orderHref}
+              <a className="reel-cta whatsapp" href={productLink}
                 {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                 View product · Place order
               </a>
             ) : (
-              <a className="reel-cta" href={`/?ask=${encodeURIComponent(ask)}`}>Ask ZimShop AI</a>
+              <a className="reel-cta" href="#/chat"
+                onClick={(event) => { event.preventDefault(); askQuestion(ask); }}>Ask ZimShop AI</a>
             )}
           </div>
         ) : (
-          <a className="reel-cta" href={`/?ask=${encodeURIComponent(ask)}`}>
+          <a className="reel-cta" href="#/chat"
+            onClick={(event) => { event.preventDefault(); askQuestion(ask); }}>
             <Sparkles size={15} /> Ask ZimShop AI to find this
           </a>
         )}

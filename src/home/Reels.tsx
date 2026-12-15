@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Plus } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { ReelCard } from "./ReelCard";
@@ -16,6 +16,9 @@ export function Reels() {
   const [error, setError] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [likedDemo, setLikedDemo] = useState<Set<string>>(new Set());
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const currentId = activeId ?? reels[0]?.id ?? DEMO_REELS[0]?.id ?? null;
 
   useEffect(() => {
     let live = true;
@@ -25,6 +28,32 @@ export function Reels() {
       .finally(() => live && setLoading(false));
     return () => { live = false; };
   }, []);
+
+  // The reel in the middle of the screen is the one that plays.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    const sections = Array.from(scroller.querySelectorAll<HTMLElement>("[data-reel-id]"));
+    if (sections.length === 0) return;
+    const observer = new IntersectionObserver((entries) => {
+      let best: IntersectionObserverEntry | null = null;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        if (!best || entry.intersectionRatio > best.intersectionRatio) best = entry;
+      }
+      if (!best) return;
+      const id = best.target.getAttribute("data-reel-id");
+      if (id) setActiveId(id);
+    }, { root: scroller, threshold: [0.15, 0.35, 0.6, 0.85, 1] });
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [reels.length, loading]);
+
+  function showNewReel(reel: Reel) {
+    setReels((current) => [reel, ...current]);
+    setActiveId(reel.id);
+    window.requestAnimationFrame(() => scrollerRef.current?.scrollTo({ top: 0 }));
+  }
 
   async function likeReal(reel: Reel) {
     try {
@@ -54,12 +83,13 @@ export function Reels() {
         </button>
       </header>
 
-      <div className="reel-scroller">
+      <div className="reel-scroller" ref={scrollerRef}>
         {loading && <p className="reels-loading"><Loader2 className="spin" size={20} /> Loading reels…</p>}
         {error && <p className="home-error">{error}</p>}
 
         {reels.map((reel) => (
-          <ReelCard key={reel.id} poster={reel.poster_url} video={reel.video_url} avatarUrl={reel.avatar_url}
+          <ReelCard key={reel.id} reelId={reel.id} active={currentId === reel.id}
+            poster={reel.poster_url} video={reel.video_url} avatarUrl={reel.avatar_url}
             audioUrl={reel.audio_url} audioTitle={reel.audio_title} businessUrl={reel.product?.business_url || reel.business_url}
             shop={reel.shop_name || reel.author} town={reel.town} verified={reel.verified}
             at={whenAgo(reel.at)} caption={reel.caption}
@@ -74,7 +104,8 @@ export function Reels() {
         ))}
 
         {DEMO_REELS.map((reel) => (
-          <ReelCard key={reel.id} poster={null} video={null} art={reel.art}
+          <ReelCard key={reel.id} reelId={reel.id} active={currentId === reel.id}
+            poster={null} video={null} art={reel.art}
             shop={reel.shop} town={reel.town} verified={reel.verified} at="Just now"
             caption={reel.caption} price={reel.price} productName={null} productLink={null}
             likes={reel.likes + (likedDemo.has(reel.id) ? 1 : 0)} liked={likedDemo.has(reel.id)} demo
@@ -95,8 +126,7 @@ export function Reels() {
 
       <BottomNav active="reels" />
 
-      {sheetOpen && <ReelSheet onClose={() => setSheetOpen(false)}
-        onPosted={(reel) => setReels((current) => [reel, ...current])} />}
+      {sheetOpen && <ReelSheet onClose={() => setSheetOpen(false)} onPosted={showNewReel} />}
     </div>
   );
 }
