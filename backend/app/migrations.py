@@ -119,6 +119,30 @@ def migrate_accounts_schema(engine: Engine) -> None:
         )
 
 
+def migrate_profile_schema(engine: Engine) -> None:
+    """Profile photo, invite count and post sound columns for old tables."""
+    inspector = inspect(engine)
+    with engine.begin() as connection:
+        if inspector.has_table("shop_accounts"):
+            cols = {c["name"] for c in inspector.get_columns("shop_accounts")}
+            if "avatar_url" not in cols:
+                connection.exec_driver_sql("ALTER TABLE shop_accounts ADD COLUMN avatar_url VARCHAR(1000)")
+            if "bio" not in cols:
+                connection.exec_driver_sql("ALTER TABLE shop_accounts ADD COLUMN bio TEXT NOT NULL DEFAULT ''")
+            if "invites_sent" not in cols:
+                connection.exec_driver_sql("ALTER TABLE shop_accounts ADD COLUMN invites_sent INTEGER NOT NULL DEFAULT 0")
+        if inspector.has_table("feed_posts"):
+            cols = {c["name"] for c in inspector.get_columns("feed_posts")}
+            if "audio_url" not in cols:
+                connection.exec_driver_sql("ALTER TABLE feed_posts ADD COLUMN audio_url VARCHAR(1000)")
+            if "audio_title" not in cols:
+                connection.exec_driver_sql("ALTER TABLE feed_posts ADD COLUMN audio_title VARCHAR(120) NOT NULL DEFAULT ''")
+        if inspector.has_table("feed_comments"):
+            cols = {c["name"] for c in inspector.get_columns("feed_comments")}
+            if "author_avatar" not in cols:
+                connection.exec_driver_sql("ALTER TABLE feed_comments ADD COLUMN author_avatar VARCHAR(1000)")
+
+
 def migrate_bot_product_image_schema(engine: Engine) -> None:
     inspector = inspect(engine)
     with engine.begin() as connection:
