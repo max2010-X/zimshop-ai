@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, Heart, MessageCircle, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { BadgeCheck, Heart, Loader2, MessageCircle, Send, Share2, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { absolute } from "../workspace/api";
 import { askQuestion } from "./ask";
+import type { ReelComment } from "./reelsApi";
 
 export type ReelArt = { emoji: string; from: string; to: string };
 export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, avatarUrl, art, shop, town, verified, at, caption, price, productName, productLink, businessUrl,
-  likes, liked, demo, onLike, onDelete, ask }: {
+  likes, liked, demo, onLike, onDelete, ask, comments = [], commentCount = 0, onComment }: {
   reelId: string;
   active: boolean;
   poster: string | null;
@@ -29,8 +31,15 @@ export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, 
   onLike: () => void;
   onDelete?: () => void;
   ask: string;
+  comments?: ReelComment[];
+  commentCount?: number;
+  onComment?: (text: string) => Promise<void>;
 }) {
   const [muted, setMuted] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [commentError, setCommentError] = useState("");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const musicOnly = Boolean(audioUrl);
@@ -79,6 +88,21 @@ export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, 
     setMuted(next);
   }
 
+  async function submitComment() {
+    const text = draft.trim();
+    if (!text || sending || !onComment) return;
+    setSending(true);
+    setCommentError("");
+    try {
+      await onComment(text);
+      setDraft("");
+    } catch (problem) {
+      setCommentError(problem instanceof Error ? problem.message : "Could not send the comment.");
+    } finally {
+      setSending(false);
+    }
+  }
+
   const isExternal = /^https?:\/\//.test(productLink || "");
 
   async function share() {
@@ -123,9 +147,14 @@ export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, 
           <Heart size={25} fill={liked ? "currentColor" : "none"} />
           <span>{likes}</span>
         </button>
+        <button type="button" onClick={() => { setCommentError(""); setCommentsOpen(true); }}
+          aria-label="Comments on this reel">
+          <MessageCircle size={25} />
+          <span>{commentCount}</span>
+        </button>
         <a href="#/chat" aria-label="Ask about this reel"
           onClick={(event) => { event.preventDefault(); askQuestion(ask); }}>
-          <MessageCircle size={25} />
+          <Sparkles size={25} />
           <span>Ask</span>
         </a>
         <button type="button" onClick={() => void share()} aria-label="Share this reel">
@@ -133,7 +162,7 @@ export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, 
           <span>Share</span>
         </button>
         {hasSound && (
-          <button type="button" onClick={toggleSound}
+          <button type="button" onClick={toggleSound} className="reel-sound"
             aria-label={muted ? "Turn the sound on" : "Turn the sound off"}>
             {muted ? <VolumeX size={23} /> : <Volume2 size={23} />}
             <span>{muted ? "Sound" : "Mute"}</span>
@@ -184,6 +213,56 @@ export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, 
           </a>
         )}
       </div>
+
+      {commentsOpen && createPortal(
+        <div className="sheet-scrim" role="dialog" aria-modal="true" aria-label="Comments"
+          onClick={(event) => { if (event.target === event.currentTarget) setCommentsOpen(false); }}>
+          <div className="sheet auth-sheet reel-comments">
+            <header className="sheet-head">
+              <h2>Comments{commentCount > 0 ? ` (${commentCount})` : ""}</h2>
+              <button className="icon-button" type="button" aria-label="Close comments" onClick={() => setCommentsOpen(false)}>
+                <X size={18} />
+              </button>
+            </header>
+            <div className="sheet-body ws">
+              {demo ? (
+                <p className="ws-muted">This is a demo reel. Post your own reel to get comments from buyers.</p>
+              ) : (
+                <>
+                  {comments.length === 0 ? (
+                    <p className="ws-muted">No comments yet. Ask about the price, size or delivery.</p>
+                  ) : (
+                    <ul className="reel-comment-list">
+                      {comments.map((comment) => (
+                        <li key={comment.id}>
+                          <span className="post-avatar small">
+                            {comment.avatar_url ? <img src={absolute(comment.avatar_url)} alt="" /> : comment.author.slice(0, 1).toUpperCase()}
+                          </span>
+                          <div>
+                            <strong>{comment.author}</strong>
+                            <p>{comment.body}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {onComment && (
+                    <form className="reel-comment-form" onSubmit={(event) => { event.preventDefault(); void submitComment(); }}>
+                      <input value={draft} onChange={(event) => setDraft(event.target.value)}
+                        maxLength={400} placeholder="Write a comment…" aria-label="Write a comment" enterKeyHint="send" />
+                      <button className="ws-button small" type="submit" disabled={sending || !draft.trim()}>
+                        {sending ? <Loader2 className="spin" size={14} /> : <Send size={14} />} Post
+                      </button>
+                    </form>
+                  )}
+                  {commentError && <p className="ws-error">{commentError}</p>}
+                </>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </section>
   );
 }

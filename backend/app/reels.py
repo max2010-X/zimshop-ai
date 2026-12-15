@@ -17,12 +17,14 @@ from sqlalchemy.orm import Session
 
 from .accounts import owner_key, require_account
 from .database import get_session
-from .models import FeedLike, FeedPost, ShopProduct
-from .social import _first_photo, _iso, author_avatar, author_name, is_verified
+from .models import FeedComment, FeedLike, FeedPost, ShopProduct
+from .social import CommentPayload, _first_photo, _iso, author_avatar, author_name, is_verified
 
 router = APIRouter(prefix="/api", tags=["reels"])
 
 REEL_KIND = "reel"
+# A video posted on the home feed is also a reel, so it shows in Reels too.
+REEL_KINDS = (REEL_KIND, "video")
 
 
 class ReelPayload(BaseModel):
@@ -36,6 +38,10 @@ class ReelPayload(BaseModel):
 
 def reel_dict(post: FeedPost, session: Session, viewer: str) -> dict[str, Any]:
     likes = list(session.scalars(select(FeedLike).where(FeedLike.post_id == post.id)))
+    comments = list(session.scalars(
+        select(FeedComment).where(FeedComment.post_id == post.id)
+        .order_by(FeedComment.created_at.asc())
+    ))
     product = session.get(ShopProduct, post.product_id) if post.product_id else None
     product_payload = None
     if product is not None:
@@ -72,6 +78,18 @@ def reel_dict(post: FeedPost, session: Session, viewer: str) -> dict[str, Any]:
         "product": product_payload,
         "likes": len(likes),
         "liked": any(like.owner_key == viewer for like in likes),
+        "comments": [
+            {
+                "id": str(comment.id),
+                "author": comment.author_name or "ZimShop user",
+                "avatar_url": getattr(comment, "author_avatar", None) or author_avatar(session, comment.owner_key),
+                "body": comment.body,
+                "at": _iso(comment.created_at),
+                "mine": comment.owner_key == viewer,
+            }
+            for comment in comments[-30:]
+        ],
+        "comment_count": len(comments),
         "at": _iso(post.created_at),
     }
 
@@ -81,7 +99,7 @@ def read_reels(request: Request, limit: int = 30, session: Session = Depends(get
     viewer = owner_key(request, session)
     rows = list(session.scalars(
         select(FeedPost)
-        .where(FeedPost.kind == REEL_KIND)
+        .where(FeedPost.kind.in_(REEL_KINDS))
         .order_by(FeedPost.created_at.desc())
         .limit(max(1, min(limit, 60)))
     ))
@@ -137,7 +155,7 @@ def toggle_reel_like(reel_id: UUID, request: Request, session: Session = Depends
     require_account(request, session)
     viewer = owner_key(request, session)
     reel = session.get(FeedPost, reel_id)
-    if reel is None or reel.kind != REEL_KIND:
+    if reel is None or reel.kind not in REEL_KINDS:
         raise HTTPException(status_code=404, detail="That reel is gone.")
     like = session.scalar(select(FeedLike).where(FeedLike.post_id == reel.id, FeedLike.owner_key == viewer))
     if like is None:
@@ -148,15 +166,40 @@ def toggle_reel_like(reel_id: UUID, request: Request, session: Session = Depends
     return reel_dict(reel, session, viewer)
 
 
+@router.post("/reels/{reel_id}/comments", status_code=status.HTTP_201_CREATED)
+def add_reel_comment(
+    reel_id: UUID,
+    payload: CommentPayload,
+    request: Request,
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    require_account(request, session)
+    viewer = owner_key(request, session)
+    reel = session.get(FeedPost, reel_id)
+    if reel is None or reel.kind not in REEL_KINDS:
+        raise HTTPException(status_code=404, detail="That reel is gone.")
+    body = payload.body.strip()
+    if not body:
+        raise HTTPException(status_code=422, detail="Write a comment first.")
+    name, _, _ = author_name(session, viewer)
+    session.add(FeedComment(post_id=reel.id, owner_key=viewer, author_name=name,
+                            author_avatar=author_avatar(session, viewer), body=body))
+    session.commit()
+    session.refresh(reel)
+    return reel_dict(reel, session, viewer)
+
+
 @router.delete("/reels/{reel_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_reel(reel_id: UUID, request: Request, session: Session = Depends(get_session)) -> None:
     viewer = owner_key(request, session)
     reel = session.get(FeedPost, reel_id)
-    if reel is None or reel.kind != REEL_KIND:
+    if reel is None or reel.kind not in REEL_KINDS:
         return
     if reel.owner_key != viewer:
         raise HTTPException(status_code=403, detail="You can only delete your own reel.")
     for row in session.scalars(select(FeedLike).where(FeedLike.post_id == reel.id)):
+        session.delete(row)
+    for row in session.scalars(select(FeedComment).where(FeedComment.post_id == reel.id)):
         session.delete(row)
     session.delete(reel)
     session.commit()
