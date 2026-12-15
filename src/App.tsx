@@ -7,6 +7,7 @@ import { Feed } from "./workspace/Feed";
 import { MyOrders } from "./workspace/MyOrders";
 import { MyProducts } from "./workspace/MyProducts";
 import { MyShop } from "./workspace/MyShop";
+import { ASK_EVENT, takeAsk } from "./home/ask";
 import {
   THEME_KEY, loadConversations, loadOrders, loadShop, saveOrders, saveShop,
   suggestions, titleFrom, uid,
@@ -60,11 +61,21 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    const ask = new URLSearchParams(window.location.search).get("ask");
-    if (!ask) return;
-    setInput(ask.slice(0, 600));
-    window.history.replaceState(null, "", window.location.pathname);
-    textareaRef.current?.focus();
+    const startAsk = (text: string) => {
+      const clean = text.trim().slice(0, 600);
+      if (clean) void send(clean, true);
+    };
+    const urlAsk = new URLSearchParams(window.location.search).get("ask");
+    if (urlAsk) {
+      window.history.replaceState(null, "", window.location.pathname);
+      startAsk(urlAsk);
+    } else {
+      startAsk(takeAsk());
+    }
+    const onAsk = () => startAsk(takeAsk());
+    window.addEventListener(ASK_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_EVENT, onAsk);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
