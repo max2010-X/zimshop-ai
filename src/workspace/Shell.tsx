@@ -3,6 +3,7 @@ import { ArrowLeft, Fingerprint } from "lucide-react";
 import { BottomNav, type NavKey } from "../home/BottomNav";
 import { AccountButton } from "./Account";
 import "./workspace.css";
+import "./scroll-fix.css";
 
 type Props = {
   title: string;
