@@ -59,7 +59,7 @@ export function Reels() {
         {error && <p className="home-error">{error}</p>}
 
         {reels.map((reel) => (
-          <ReelCard key={reel.id} poster={reel.poster_url} video={reel.video_url}
+          <ReelCard key={reel.id} poster={reel.poster_url} video={reel.video_url} avatarUrl={reel.avatar_url}
             shop={reel.shop_name || reel.author} town={reel.town} verified={reel.verified}
             at={whenAgo(reel.at)} caption={reel.caption}
             price={reel.product ? money(reel.product.price) : null}
