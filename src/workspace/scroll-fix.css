@@ -1,0 +1,11 @@
+/* Keeps pages scrollable and buttons visible above the bottom nav. */
+.ws { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+.sheet-scrim { align-items: flex-start; }
+.sheet { max-height: min(92dvh, 820px); }
+.sheet-body { min-height: 0; -webkit-overflow-scrolling: touch; padding-bottom: 24px; }
+.profile-pic-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.invite-box { padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); display: flex; flex-direction: column; gap: 10px; }
+.invite-box h3 { margin: 0; font-size: 15px; }
+.invite-bar { display: flex; gap: 8px; }
+.invite-bar span { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); font-size: 12px; font-weight: 800; color: var(--muted); }
+.invite-bar span.on { background: var(--lime); border-color: var(--lime); color: var(--lime-ink); }
