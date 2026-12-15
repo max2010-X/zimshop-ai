@@ -6,6 +6,8 @@ import {
   updateAccount, writeToken, type Account, type AccountType,
 } from "./api";
 import "./account.css";
+import { InviteSteps, ProfilePic } from "./AccountExtra";
+export { InviteSteps, ProfilePic };
 
 /** The signed-in account, or null. Refreshes when someone logs in or out. */
 export function useAccount() {
@@ -64,7 +66,9 @@ export function AccountButton() {
             <div className="sheet-body">
               {account ? (
                 <section className="ws-stack">
+                  <ProfilePic account={account} />
                   <p className="ws-meta">{account.name} · {account.phone}</p>
+                  {!account.invites_done && <InviteSteps /> }
                   <p className="ws-ok">
                     {account.account_type === "business"
                       ? "Business account. You list products in My Shop."
@@ -137,6 +141,19 @@ function AuthForm({ onDone }: { onDone: () => void }) {
   const [accountType, setAccountType] = useState<AccountType>("business");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [needInvite, setNeedInvite] = useState(false);
+
+  if (needInvite) {
+    return (
+      <div className="ws-stack">
+        <p className="ws-ok">Account created. One last step.</p>
+        <InviteSteps />
+        <button className="ws-button" type="button" onClick={() => { onDone(); window.location.reload(); }}>
+          Continue to ZimShop
+        </button>
+      </div>
+    );
+  }
 
   async function submit() {
     if (busy) return;
@@ -147,6 +164,11 @@ function AuthForm({ onDone }: { onDone: () => void }) {
         ? await signIn(phone.trim(), password)
         : await signUp(phone.trim(), password, name.trim(), accountType);
       writeToken(result.token);
+      window.dispatchEvent(new Event("zimshop:account"));
+      if (!result.account.invites_done) {
+        setNeedInvite(true);
+        return;
+      }
       onDone();
       window.location.reload();
     } catch (problem) {
