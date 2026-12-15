@@ -20,14 +20,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .accounts import router as accounts_router
+from .accounts_saved import router as accounts_saved_router
 from .assistant import router as assistant_router
 from .database import Base, engine
 from .media import UPLOAD_DIR
 from .product_page import router as product_page_router
 from .reels import router as reels_router
 from .social import router as social_router
+from .social_extra import router as social_extra_router
 from .store import router as store_router
 from .trust import router as trust_router
+from .uploads_api import router as uploads_router
 from .workspaces import router as workspace_router
 
 production_mode = os.getenv("APP_ENV", "production").strip().casefold() == "production"
@@ -35,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="ZimShop AI API",
-    version="3.4.0",
+    version="3.5.0",
     docs_url=None if production_mode else "/docs",
     redoc_url=None if production_mode else "/redoc",
     openapi_url=None if production_mode else "/openapi.json",
@@ -63,11 +66,14 @@ app.add_middleware(
 
 app.include_router(assistant_router)
 app.include_router(accounts_router)
+app.include_router(accounts_saved_router)
 app.include_router(workspace_router)
 app.include_router(trust_router)
 app.include_router(social_router)
+app.include_router(social_extra_router)
 app.include_router(reels_router)
 app.include_router(store_router)
+app.include_router(uploads_router)
 app.include_router(product_page_router)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="product-images")
 
@@ -89,13 +95,14 @@ def initialize_database() -> None:
 
     Base.metadata.create_all(bind=engine)
     from .migrations import (
-        migrate_accounts_schema, migrate_bot_product_image_schema, migrate_orders_schema, migrate_sms_schema,
+        migrate_accounts_schema, migrate_bot_product_image_schema, migrate_orders_schema, migrate_profile_schema, migrate_sms_schema,
     )
 
     migrate_sms_schema(engine)
     migrate_accounts_schema(engine)
     migrate_orders_schema(engine)
     migrate_bot_product_image_schema(engine)
+    migrate_profile_schema(engine)
 
 
 @app.get("/health")
