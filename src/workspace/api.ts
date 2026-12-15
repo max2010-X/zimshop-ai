@@ -1,169 +1,7 @@
 import { apiBase } from "../api";
+import type { Shop, WsProduct, OrderStatus, WsOrder, AccountType, Account, StoreProduct, Trust, SavedItem, Review, FeedPost, FeedMe, SnapMatch, Trends, Verification, Caption, Ad } from "./apiTypes";
 
-export type Shop = {
-  shop_name: string;
-  town: string;
-  phone: string;
-  logo_url: string | null;
-  rating: number;
-  sales: number;
-  ecocash: string;
-  delivery: string;
-  hours: string;
-  trust?: Trust;
-  verified?: boolean;
-};
-
-export type WsProduct = {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  compare_price: number | null;
-  cost: number | null;
-  stock: number;
-  town: string;
-  delivery: string;
-  delivery_fee: number;
-  description: string;
-  photos: string[];
-  status: "live" | "draft";
-  views: number;
-  orders: number;
-  boosted: boolean;
-  share_url: string;
-  created_at: string | null;
-};
-
-export type OrderStatus =
-  | "enquiry_sent"
-  | "awaiting_merchant"
-  | "confirmed"
-  | "preparing"
-  | "ready"
-  | "completed"
-  | "cancelled";
-
-export type OrderEvent = {
-  status: OrderStatus;
-  actor: "buyer" | "seller";
-  note: string;
-  at: string | null;
-};
-
-export type WsOrder = {
-  id: string;
-  product_id: string | null;
-  product_name: string;
-  product_image: string | null;
-  price: number;
-  quantity: number;
-  variant: string;
-  total: number;
-  payment: string;
-  status: OrderStatus;
-  product_link: string;
-  enquiry_message: string;
-  whatsapp_link: string;
-  buyer_name: string;
-  buyer_phone: string;
-  buyer_town: string;
-  shop_name: string;
-  seller_phone: string;
-  rating: number | null;
-  created_at: string | null;
-  history: OrderEvent[];
-};
-
-export type Account = { key: string; name: string; phone: string; role: "seller" | "buyer" };
-export type Trust = {
-  score: number;
-  label: string;
-  stars: number;
-  reviews: number;
-  completed: number;
-  cancelled: number;
-};
-export type SavedItem = {
-  id: string;
-  product_id: string;
-  name: string;
-  price: number;
-  photo: string | null;
-  town: string;
-  shop_name: string;
-  status: string;
-  product_link: string;
-  alert_price: number | null;
-  price_dropped: boolean;
-  saved_at: string | null;
-};
-export type Review = { rating: number; comment: string; buyer: string; at: string | null; product: string };
-
-export type FeedProduct = {
-  id: string;
-  name: string;
-  price: number;
-  photo: string | null;
-  town: string;
-  link: string;
-};
-export type FeedComment = { id: string; author: string; body: string; at: string | null; mine: boolean };
-export type FeedPost = {
-  id: string;
-  author: string;
-  shop_name: string;
-  town: string;
-  verified: boolean;
-  mine: boolean;
-  kind: "text" | "photo" | "video";
-  body: string;
-  media_url: string | null;
-  link_url: string | null;
-  product: FeedProduct | null;
-  likes: number;
-  liked: boolean;
-  comments: FeedComment[];
-  comment_count: number;
-  at: string | null;
-};
-export type FeedMe = { name: string; shop_name: string; town: string; verified: boolean };
-export type SnapMatch = {
-  id: string;
-  name: string;
-  price: number;
-  photo: string | null;
-  town: string;
-  category: string;
-  stock: number;
-  shop_name: string;
-  verified: boolean;
-  look: number;
-  link: string;
-};
-export type TrendRow = { name: string; products: number; views: number; orders: number };
-export type TrendDay = { date: string; label: string; enquiries: number; confirmed: number; value: number };
-export type Trends = {
-  categories: TrendRow[];
-  towns: TrendRow[];
-  days: TrendDay[];
-  top_products: { id: string; name: string; price: number; views: number; orders: number; town: string; link: string }[];
-  live_products: number;
-  enquiries: number;
-};
-export type VerificationCheck = { name: string; ok: boolean };
-export type Verification = {
-  status: "none" | "pending" | "verified" | "rejected";
-  note: string;
-  requested_at: string | null;
-  decided_at: string | null;
-  checks: VerificationCheck[];
-  ready: boolean;
-  moderator: boolean;
-};
-
-export type Caption = { kind: string; text: string };
-export type Ad = { text: string; headline: string; hashtags: string; budget_note: string; share_url: string };
+export * from "./apiTypes";
 
 const CLIENT_KEY = "zimshop.client.v1";
 const TOKEN_KEY = "zimshop.token.v1";
@@ -225,11 +63,22 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const getAccount = () => request<{ account: Account | null }>("/api/auth/me");
-export const signUp = (phone: string, password: string, name: string, role: "seller" | "buyer") =>
+export const signUp = (phone: string, password: string, name: string, accountType: AccountType) =>
   request<{ token: string; account: Account }>("/api/auth/register", {
     method: "POST",
-    body: JSON.stringify({ phone, password, name, role }),
+    body: JSON.stringify({
+      phone, password, name,
+      role: accountType === "business" ? "seller" : "buyer",
+      account_type: accountType,
+    }),
   });
+export const updateAccount = (patch: { name?: string; account_type?: AccountType }) =>
+  request<{ account: Account }>("/api/auth/me", { method: "PATCH", body: JSON.stringify(patch) });
+
+export const loadStore = (q = "", category = "") =>
+  request<{ products: StoreProduct[]; categories: string[]; live: number }>(
+    `/api/store/products?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`,
+  );
 export const signIn = (phone: string, password: string) =>
   request<{ token: string; account: Account }>("/api/auth/login", {
     method: "POST",
