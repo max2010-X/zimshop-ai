@@ -112,7 +112,7 @@ def _require_admin(admin_key: str | None) -> None:
 def admin_list(
     x_admin_key: str | None = Header(default=None),
     session: Session = Depends(get_session),
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     _require_admin(x_admin_key)
     rows = list(session.scalars(select(ShopVerification).order_by(ShopVerification.requested_at.desc())))
     return {
@@ -124,3 +124,22 @@ def admin_list(
             for row in rows
         ]
     }
+
+
+@router.post("/admin/verifications/{owner_key}")
+def admin_decide(
+    owner_key: str,
+    payload: DecisionPayload,
+    x_admin_key: str | None = Header(default=None),
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    _require_admin(x_admin_key)
+    row = session.get(ShopVerification, owner_key)
+    if row is None:
+        row = ShopVerification(owner_key=owner_key)
+        session.add(row)
+    row.status = payload.decision
+    row.note = payload.note.strip()
+    row.decided_at = datetime.now(timezone.utc) if payload.decision != "pending" else None
+    session.commit()
+    return verification_dict(session, owner_key)
