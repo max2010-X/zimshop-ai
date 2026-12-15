@@ -1,128 +1,179 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck, Clapperboard, Heart, Loader2, Play, Settings, Share2, UserPlus } from "lucide-react";
-import { BottomNav } from "./BottomNav";
-import { apiBase, loadReels } from "../workspace/api";
+import { createPortal } from "react-dom";
+import {
+  Clapperboard, Heart, Link2, Loader2, Pencil, Play, Settings, Sparkles, UserRound,
+} from "lucide-react";
+import { WorkspaceShell } from "../workspace/Shell";
+import { AccountButton } from "../workspace/Account";
+import { ProfileSettings } from "./Profile";
+import { absolute, updateAccount, type Account } from "../workspace/api";
+import { loadReels, type Reel } from "./reelsApi";
+import { whenAgo } from "./demo";
 import "./profile.css";
 
-type Reel = {
-  id: string;
-  url: string;
-  title: string;
-  mine: boolean;
-  likes: number;
-  comments: number;
-  views: number;
-};
+const FOLLOW_KEY = "zimshop.following.v1";
 
-type CreatorAccount = { name: string; phone: string; account_type: "business" | "creator" };
-
-const FOLLOWING_KEY = "zimshop.following.v1";
-
-function readFollowing(): string[] {
+function followingCount(): number {
   try {
-    const raw = localStorage.getItem(FOLLOWING_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
+    return (JSON.parse(localStorage.getItem(FOLLOW_KEY) ?? "[]") as string[]).length;
   } catch {
-    return [];
+    return 0;
   }
 }
 
-/** A TikTok-style creator profile: avatar, counts, your videos. Settings are simple. */
-export function CreatorProfile({ account, onOpenSettings }: { account: CreatorAccount; onOpenSettings: () => void }) {
+/** A creator account, built like a short video profile. */
+export function CreatorProfile({ account }: { account: Account }) {
   const [reels, setReels] = useState<Reel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"videos" | "about">("videos");
+  const [settings, setSettings] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(account.name);
 
   useEffect(() => {
     let live = true;
     void loadReels()
-      .then((body) => live && setReels(body.reels))
+      .then((body) => live && setReels(body.reels.filter((reel) => reel.mine)))
       .catch((problem: Error) => live && setError(problem.message))
       .finally(() => live && setLoading(false));
     return () => { live = false; };
   }, []);
 
-  const mine = reels.filter((reel) => reel.mine);
-  const likes = mine.reduce((sum, reel) => sum + reel.likes, 0);
-  const following = readFollowing().length;
-  const followers = 0;
+  const handle = "@" + (account.name || "zimshop").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 20);
+  const likes = reels.reduce((total, reel) => total + reel.likes, 0);
 
-  const initials = account.name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "Z";
+  async function saveName() {
+    try {
+      await updateAccount({ name: name.trim() });
+      window.dispatchEvent(new Event("zimshop:account"));
+      setEditing(false);
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not save the name.");
+    }
+  }
+
+  async function share() {
+    const text = `${account.name} on ZimShop AI`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "ZimShop AI", text, url: `${window.location.origin}/#/profile` });
+        return;
+      } catch { /* the user closed the sheet */ }
+    }
+    try {
+      await navigator.clipboard.writeText(`${text} ${window.location.origin}/#/profile`);
+    } catch { /* clipboard can be blocked */ }
+  }
 
   return (
-    <div className="store">
-      <header className="store-top creator-top">
-        <div className="store-bar">
-          <p className="pro-title">Profile</p>
-          <span className="grow" />
-          <button className="icon-button" type="button" aria-label="Settings" onClick={onOpenSettings}><Settings size={20} /></button>
-        </div>
-      </header>
+    <WorkspaceShell navKey="profile" title="Profile" subtitle="Your videos and your account.">
+      <div className="ws-body">
+        {error && <p classNameistic="ws-error">{error}</p>}
 
-      <main className="pro-page creator">
-        <div className="creator-head">
-          <div className="creator-avatar" aria-hidden="true">{initials}</div>
-          <h1 className="creator-name">{account.name}<BadgeCheck size={17} className="tick" /></h1>
-          <p className="creator-handle">@{account.name.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 20) || "creator"}</p>
-          <div className="creator-counts">
-            <button className="creator-count" type="button"><b>{following}</b><span>Following</span></button>
-            <button className="creator-count" type="button"><b>{followers}</b><span>Followers</span></button>
-            <button className="creator-count" type="button"><b>{likes >= 1000 ? `${(likes / 1000).toFixed(1)}K` : likes}</b><span>Likes</span></button>
+        <section className="creator-head">
+          <div className="creator-photo">
+            <span>{account.name.slice(0, 1).toUpperCase() || "Z"}</span>
+            <span className="creator-ring" aria-hidden="true" />
           </div>
-          <div className="creator-actions">
-            <a className="creator-post" href="#/reels"><Clapperboard size={16} /> Post a video</a>
-            <button className="creator-follow" type="button" aria-label="Share profile"><Share2 size={16} /></button>
+          <div className="creator-id">
+            <h2>{account.name}</h2>
+            <p>{handle} <span className="biz-chip creator">Creator</span></p>
           </div>
+          <button className="icon-button" type="button" aria-label="Settings" onClick={() => setSettings(true)}>
+            <Settings size={19} />
+          </button>
+        </section>
+
+        <section className="creator-stats">
+          <div><b>{followingCount()}</b><small>Following</small></div>
+          <div><b>{likes}</b><small>Likes</small></div>
+          <div><b>{reels.length}</b><small>Videos</small></div>
+        </section>
+
+        <div className="creator-actions">
+          <button className="ws-button ghost small" type="button" onClick={() => setEditing(true)}>
+            <Pencil size={14} /> Edit profile
+          </button>
+          <button className="ws-button ghost small" type="button" onClick={() => void share()}>
+            <Link2 size={14} /> Share profile
+          </button>
+          <AccountButton />
+        </div>
+
+        <div className="creator-tabs">
+          <button type="button" className={tab === "videos" ? "on" : ""} onClick={() => setTab("videos")}>
+            <Clapperboard size={15} /> Videos
+          </button>
+          <button type="button" className={tab === "about" ? "on" : ""} onClick={() => setTab("about")}>
+            <UserRound size={15} /> About
+          </button>
         </div>
 
         {tab === "videos" ? (
-          <>
-            <div className="creator-tabs" role="tablist">
-              <button type="button" role="tab" aria-selected="true" className="creator-tab active"><Clapperboard size={15} /> Videos</button>
-              <button type="button" role="tab" aria-selected="false" className="creator-tab" onClick={() => setTab("about")}>About</button>
+          loading ? (
+            <p className="ws-loading"><Loader2 className="spin" size={16} /> Loading your videos…</p>
+          ) : reels.length === 0 ? (
+            <div className="ws-empty">
+              <Clapperboard size={24} />
+              <h3>No videos yet</h3>
+              <p>Post your first reel. Add a product to it and buyers can open WhatsApp from the reel.</p>
+              <a className="ws-button" href="#/reels"><Sparkles size={15} /> Post a reel</a>
             </div>
-            {loading ? (
-              <p className="ws-loading"><Loader2 className="spin" size={16} /> Loading your videos…</p>
-            ) : error ? (
-              <p className="home-error">{error}</p>
-            ) : mine.length === 0 ? (
-              <div className="creator-empty">
-                <Clapperboard size={26} />
-                <p>Your videos will show here. Post your first reel.</p>
-                <p><UserPlus size={14} /> Follow creators in Reels, then see them here.</p>
-                <a className="ws-button" href="#/reels">Open Reels</a>
-              </div>
-            ) : (
-              <ul className="creator-grid">
-                {mine.map((reel) => (
-                  <li key={reel.id}>
-                    <a className="creator-thumb" href="#/reels">
-                      <video src={`${apiBase}${reel.url}`} muted playsInline preload="metadata" />
-                      <span className="creator-views"><Play size={11} fill="currentColor" /> {reel.views}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+          ) : (
+            <div className="creator-grid">
+              {reels.map((reel) => (
+                <a key={reel.id} className="creator-cell" href="#/reels">
+                  <div className="creator-media">
+                    {reel.poster_url
+                      ? <img src={absolute(reel.poster_url)} alt="" loading="lazy" />
+                      : <span className="creator-cell-art"><Play size={20} /></span>}
+                  </div>
+                  <span className="creator-likes"><Heart size={12} /> {reel.likes}</span>
+                  <span className="creator-when">{whenAgo(reel.at)}</span>
+                </a>
+              ))}
+            </div>
+          )
         ) : (
-          <>
-            <div className="creator-tabs" role="tablist">
-              <button type="button" role="tab" aria-selected="false" className="creator-tab" onClick={() => setTab("videos")}><Clapperboard size={15} /> Videos</button>
-              <button type="button" role="tab" aria-selected="true" className="creator-tab active">About</button>
-            </div>
-            <div className="creator-about">
-              <p><b>Name</b><span>{account.name}</span></p>
-              <p><b>Phone</b><span>{account.phone}</span></p>
-              <p><b>Account</b><span>Creator account</span></p>
-              <p><b>Likes on your videos</b><span><Heart size={13} /> {likes}</span></p>
-            </div>
-          </>
+          <section className="ws-card">
+            <header><h3>About this account</h3></header>
+            <p className="ws-meta">{account.phone}</p>
+            <p className="ws-muted">
+              A creator account posts reels and videos. You can tag a business product in a reel, and a buyer
+              opens WhatsApp from it. Switch to a business account in settings to list your own products.
+            </p>
+          </section>
         )}
-      </main>
+      </div>
 
-      <BottomNav active="profile" />
-    </div>0889D
+      {settings && createPortal(
+        <ProfileSettings account={{ name: account.name, account_type: account.account_type }}
+          onClose={() => setSettings(false)} />,
+        document.body,
+      )}
+
+      {editing && createPortal(
+        <div className="sheet-scrim" role="dialog" aria-modal="true" aria-label="Edit profile"
+          onClick={(event) => { if (event.target === event.currentTarget) setEditing(false); }}>
+          <div className="sheet auth-sheet">
+            <header className="sheet-head">
+              <h2>Edit profile</h2>
+              <button className="icon-button" type="button" aria-label="Close" onClick={() => setEditing(false)}>✕</button>
+            </header>
+            <div className="sheet-body ws">
+              <label>Your name
+                <input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} />
+              </label>
+              <p className="ws-muted">Your handle is {handle}. It follows your name.</p>
+              <button className="ws-button" type="button" disabled={!name.trim()} onClick={() => void saveName()}>
+                Save
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </WorkspaceShell>
   );
 }
