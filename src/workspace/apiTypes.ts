@@ -80,6 +80,11 @@ export type Account = {
   phone: string;
   role: "seller" | "buyer";
   account_type: AccountType;
+  avatar_url?: string | null;
+  bio?: string;
+  invites_sent?: number;
+  invites_needed?: number;
+  invites_done?: boolean;
 };
 export type StoreProduct = {
   id: string;
@@ -91,6 +96,7 @@ export type StoreProduct = {
   category: string;
   stock: number;
   shop_name: string;
+  shop_avatar?: string | null;
   verified: boolean;
   boosted: boolean;
   link: string;
@@ -127,10 +133,13 @@ export type FeedProduct = {
   town: string;
   link: string;
 };
-export type FeedComment = { id: string; author: string; body: string; at: string | null; mine: boolean };
+export type FeedComment = { id: string; author: string; avatar_url?: string | null; body: string; at: string | null; mine: boolean };
 export type FeedPost = {
   id: string;
   author: string;
+  avatar_url?: string | null;
+  audio_url?: string | null;
+  audio_title?: string;
   shop_name: string;
   town: string;
   verified: boolean;
@@ -146,7 +155,7 @@ export type FeedPost = {
   comment_count: number;
   at: string | null;
 };
-export type FeedMe = { name: string; shop_name: string; town: string; verified: boolean };
+export type FeedMe = { name: string; shop_name: string; town: string; verified: boolean; avatar_url?: string | null };
 export type SnapMatch = {
   id: string;
   name: string;
