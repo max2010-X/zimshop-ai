@@ -9,11 +9,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .accounts import owner_key, require_account
+from .accounts import account_dict, owner_key, require_account, normalize_phone
 from .database import get_session
-from .models import SavedProduct, ShopProduct, ShopProfile
+from .models import AccountInvite, SavedProduct, ShopProduct, ShopProfile
 
 router = APIRouter(prefix="/api", tags=["saved"])
+
+
+class InvitePayload(BaseModel):
+    friend_phone: str = Field(default="", max_length=40)
 
 
 class SavedPayload(BaseModel):
@@ -97,3 +101,22 @@ def unsave_product(product_id: UUID, request: Request, session: Session = Depend
     if item is not None:
         session.delete(item)
         session.commit()
+
+@router.post("/auth/invite")
+def record_invite(payload: InvitePayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Count one friend the user sent the invite link to on WhatsApp."""
+    account = require_account(request, session)
+    seen = {row.friend_phone for row in session.scalars(
+        select(AccountInvite).where(AccountInvite.account_id == account.id))}
+    phone = normalize_phone(payload.friend_phone) if payload.friend_phone.strip() else ""
+    if phone and len(phone) >= 9 and phone not in seen:
+        session.add(AccountInvite(account_id=account.id, friend_phone=phone))
+        account.invites_sent = int(account.invites_sent or 0) + 1
+    elif not phone:
+        # No number typed: still count the tap, capped at 3 by the client flow.
+        account.invites_sent = int(account.invites_sent or 0) + 1
+        session.add(AccountInvite(account_id=account.id, friend_phone=""))
+    session.commit()
+    return {"account": account_dict(account)}
+
+
