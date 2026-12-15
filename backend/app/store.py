@@ -7,14 +7,17 @@ is never a sale and no payment goes through ZimShop.
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .database import get_session
-from .models import ShopProduct, ShopProfile
-from .social import author_avatar, is_verified
+from .models import ShopAccount, ShopProduct, ShopProfile
+from .phone import whatsapp_url
+from .shop_common import enquiry_text
+from .social import author_avatar, author_name, is_verified
 
 router = APIRouter(prefix="/api", tags=["store"])
 
@@ -57,6 +60,7 @@ def store_products(
             "town": product.town,
             "category": product.category,
             "stock": product.stock,
+            "shop_id": product.client_id,
             "shop_name": profile.shop_name if profile else "ZimShop shop",
             "shop_avatar": (profile.logo_url if profile else None) or author_avatar(session, product.client_id),
             "verified": is_verified(session, product.client_id),
@@ -66,3 +70,73 @@ def store_products(
 
     categories = sorted({product["category"] for product in products if product["category"]})
     return {"products": products, "categories": categories, "live": len(products)}
+
+
+def _business_account(session: Session, client_id: str) -> ShopAccount | None:
+    if not client_id.startswith("acct-"):
+        return None
+    try:
+        return session.get(ShopAccount, UUID(hex=client_id[5:]))
+    except (ValueError, TypeError):
+        return None
+
+
+@router.get("/business/{client_id}")
+def business_page(client_id: str, session: Session = Depends(get_session)) -> dict[str, Any]:
+    """One public business page: shop profile and every live product."""
+    profile = session.get(ShopProfile, client_id)
+    account = _business_account(session, client_id)
+    if profile is None and account is None:
+        raise HTTPException(status_code=404, detail="That business was not found.")
+
+    resolved_name, _, _ = author_name(session, client_id)
+    shop_name = (profile.shop_name if profile else "") or resolved_name
+    town = (profile.town if profile else "") or ""
+    phone = (profile.phone if profile else "") or (account.phone if account else "")
+    avatar = (profile.logo_url if profile else None) or author_avatar(session, client_id)
+    verified = is_verified(session, client_id)
+
+    rows = list(session.scalars(
+        select(ShopProduct)
+        .where(ShopProduct.client_id == client_id, ShopProduct.status == "live")
+        .order_by(ShopProduct.created_at.desc())
+        .limit(100)
+    ))
+    products: list[dict[str, Any]] = []
+    for product in rows:
+        photos = [str(item) for item in (product.photos or []) if item]
+        total = round(float(product.price or 0), 2)
+        link = f"/#/business/{client_id}?product={product.id}"
+        message = enquiry_text(
+            name=product.name, product_id=str(product.id), price=f"${total:.2f}", link=link,
+        )
+        products.append({
+            "id": str(product.id),
+            "name": product.name,
+            "price": total,
+            "compare_price": round(float(product.compare_price), 2) if product.compare_price else None,
+            "photo": photos[0] if photos else None,
+            "town": product.town or town,
+            "category": product.category,
+            "stock": product.stock,
+            "description": product.description or "",
+            "link": link,
+            "place_url": whatsapp_url(phone, message),
+        })
+
+    chat_message = f"Hello {shop_name}, I found your business on ZimShop AI and I want to ask about your products."
+    return {
+        "id": client_id,
+        "shop_name": shop_name,
+        "owner_name": resolved_name if resolved_name != "ZimShop user" else shop_name,
+        "avatar_url": avatar,
+        "verified": verified,
+        "town": town,
+        "phone": phone,
+        "delivery": (profile.delivery if profile else "") or "Pickup",
+        "hours": (profile.hours if profile else "") or "",
+        "rating": round(float(profile.rating or 5), 1) if profile else 5.0,
+        "sales": int(profile.sales or 0) if profile else 0,
+        "chat_url": whatsapp_url(phone, chat_message),
+        "products": products,
+    }

@@ -1,11 +1,6 @@
-"""The social feed, SnapFind photo search, TrendGraph and merchant verification.
+"""The social feed: posts, likes, comments and the real product on each post.
 
-A seller posts a photo, a video link or plain words. Any visitor likes and
-comments. SnapFind puts a buyer's photo next to live listings that look alike:
-the match is a colour and shape signature, so it says "looks like", never
-"this is the same item". TrendGraph counts real lists, views and enquiries.
-Verification is earned: the checks read the shop row, and a moderator with the
-admin key makes the final call.
+SnapFind, TrendGraph and verification live in their own modules.
 """
 from __future__ import annotations
 
@@ -122,6 +117,8 @@ def post_dict(post: FeedPost, session: Session, viewer: str) -> dict[str, Any]:
             "photo": _first_photo(product),
             "town": product.town,
             "link": f"/product/{product.id}",
+            "business_id": product.client_id,
+            "business_url": f"/#/business/{product.client_id}?product={product.id}",
         }
     if not post.shop_name:
         _, shop_name, town = author_name(session, post.owner_key)

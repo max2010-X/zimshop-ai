@@ -29,6 +29,8 @@ class ReelPayload(BaseModel):
     caption: str = Field(default="", max_length=400)
     poster_url: str | None = Field(default=None, max_length=1000)
     video_url: str | None = Field(default=None, max_length=1000)
+    audio_url: str | None = Field(default=None, max_length=1000)
+    audio_title: str = Field(default="", max_length=120)
     product_id: UUID | None = None
 
 
@@ -37,13 +39,17 @@ def reel_dict(post: FeedPost, session: Session, viewer: str) -> dict[str, Any]:
     product = session.get(ShopProduct, post.product_id) if post.product_id else None
     product_payload = None
     if product is not None:
+        _, product_shop, _ = author_name(session, product.client_id)
         product_payload = {
             "id": str(product.id),
             "name": product.name,
             "price": round(float(product.price or 0), 2),
             "photo": _first_photo(product),
             "town": product.town,
-            "link": f"/product/{product.id}",
+            "link": f"/#/business/{product.client_id}?product={product.id}",
+            "business_url": f"/#/business/{product.client_id}",
+            "shop_name": product_shop,
+            "shop_avatar": author_avatar(session, product.client_id),
         }
     if not post.shop_name:
         _, shop_name, town = author_name(session, post.owner_key)
@@ -60,6 +66,9 @@ def reel_dict(post: FeedPost, session: Session, viewer: str) -> dict[str, Any]:
         "caption": post.body,
         "poster_url": post.media_url,
         "video_url": post.link_url,
+        "audio_url": getattr(post, "audio_url", None),
+        "audio_title": getattr(post, "audio_title", "") or "",
+        "business_url": f"/#/business/{post.owner_key}",
         "product": product_payload,
         "likes": len(likes),
         "liked": any(like.owner_key == viewer for like in likes),
@@ -91,12 +100,15 @@ def create_reel(payload: ReelPayload, request: Request, session: Session = Depen
     caption = payload.caption.strip()
     poster = (payload.poster_url or "").strip() or None
     video = (payload.video_url or "").strip() or None
+    audio = (payload.audio_url or "").strip() or None
     if not caption and not poster and not video:
         raise HTTPException(status_code=422, detail="Write a caption or add a photo or a video.")
     if video and not (video.startswith("/uploads/") or re.match(r"^https?://", video, re.IGNORECASE)):
         raise HTTPException(status_code=422, detail="Upload the video or paste an https:// link.")
     if poster and not (poster.startswith("/uploads/") or re.match(r"^https?://", poster, re.IGNORECASE)):
         raise HTTPException(status_code=422, detail="Upload the photo first.")
+    if audio and not (audio.startswith("/uploads/") or re.match(r"^https?://", audio, re.IGNORECASE)):
+        raise HTTPException(status_code=422, detail="Upload the sound first, or paste an https:// sound link.")
     product = session.get(ShopProduct, payload.product_id) if payload.product_id else None
     if payload.product_id and product is None:
         raise HTTPException(status_code=404, detail="That product no longer exists.")
@@ -110,6 +122,8 @@ def create_reel(payload: ReelPayload, request: Request, session: Session = Depen
         body=caption,
         media_url=poster,
         link_url=video,
+        audio_url=audio,
+        audio_title=payload.audio_title.strip()[:120],
         product_id=product.id if product else None,
     )
     session.add(reel)
