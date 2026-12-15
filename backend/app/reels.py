@@ -15,10 +15,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .accounts import owner_key
+from .accounts import owner_key, require_account
 from .database import get_session
 from .models import FeedLike, FeedPost, ShopProduct
-from .social import _first_photo, _iso, author_name, is_verified
+from .social import _first_photo, _iso, author_avatar, author_name, is_verified
 
 router = APIRouter(prefix="/api", tags=["reels"])
 
@@ -52,6 +52,7 @@ def reel_dict(post: FeedPost, session: Session, viewer: str) -> dict[str, Any]:
     return {
         "id": str(post.id),
         "author": post.author_name or "ZimShop user",
+        "avatar_url": author_avatar(session, post.owner_key),
         "shop_name": shop_name,
         "town": town,
         "verified": is_verified(session, post.owner_key),
@@ -78,20 +79,22 @@ def read_reels(request: Request, limit: int = 30, session: Session = Depends(get
     name, shop, town = author_name(session, viewer)
     return {
         "reels": [reel_dict(row, session, viewer) for row in rows],
-        "me": {"name": name, "shop_name": shop, "town": town, "verified": is_verified(session, viewer)},
+        "me": {"name": name, "shop_name": shop, "town": town, "verified": is_verified(session, viewer),
+               "avatar_url": author_avatar(session, viewer)},
     }
 
 
 @router.post("/reels", status_code=status.HTTP_201_CREATED)
 def create_reel(payload: ReelPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    require_account(request, session)
     viewer = owner_key(request, session)
     caption = payload.caption.strip()
     poster = (payload.poster_url or "").strip() or None
     video = (payload.video_url or "").strip() or None
     if not caption and not poster and not video:
         raise HTTPException(status_code=422, detail="Write a caption or add a photo or a video.")
-    if video and not re.match(r"^https?://", video, re.IGNORECASE):
-        raise HTTPException(status_code=422, detail="The video link must start with https://")
+    if video and not (video.startswith("/uploads/") or re.match(r"^https?://", video, re.IGNORECASE)):
+        raise HTTPException(status_code=422, detail="Upload the video or paste an https:// link.")
     if poster and not (poster.startswith("/uploads/") or re.match(r"^https?://", poster, re.IGNORECASE)):
         raise HTTPException(status_code=422, detail="Upload the photo first.")
     product = session.get(ShopProduct, payload.product_id) if payload.product_id else None
@@ -117,6 +120,7 @@ def create_reel(payload: ReelPayload, request: Request, session: Session = Depen
 
 @router.post("/reels/{reel_id}/like")
 def toggle_reel_like(reel_id: UUID, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    require_account(request, session)
     viewer = owner_key(request, session)
     reel = session.get(FeedPost, reel_id)
     if reel is None or reel.kind != REEL_KIND:
