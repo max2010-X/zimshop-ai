@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from .database import get_session
 from .models import ShopProduct, ShopProfile
-from .social import is_verified
+from .social import author_avatar, is_verified
 
 router = APIRouter(prefix="/api", tags=["store"])
 
@@ -58,6 +58,7 @@ def store_products(
             "category": product.category,
             "stock": product.stock,
             "shop_name": profile.shop_name if profile else "ZimShop shop",
+            "shop_avatar": (profile.logo_url if profile else None) or author_avatar(session, product.client_id),
             "verified": is_verified(session, product.client_id),
             "boosted": bool(product.boosted_until),
             "link": f"/product/{product.id}",
