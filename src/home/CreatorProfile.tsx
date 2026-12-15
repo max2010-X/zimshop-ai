@@ -69,7 +69,7 @@ export function CreatorProfile({ account }: { account: Account }) {
   return (
     <WorkspaceShell navKey="profile" title="Profile" subtitle="Your videos and your account.">
       <div className="ws-body">
-        {error && <p classNameistic="ws-error">{error}</p>}
+        {error && <p className="ws-error">{error}</p>}
 
         <section className="creator-head">
           <div className="creator-photo">
