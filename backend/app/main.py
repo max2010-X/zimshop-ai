@@ -29,11 +29,14 @@ from .reels import router as reels_router
 from .social import router as social_router
 from .social_extra import router as social_extra_router
 from .store import router as store_router
+from .trends import router as trends_router
 from .trust import router as trust_router
 from .uploads_api import router as uploads_router
+from .verification import router as verification_router
 from .workspaces import router as workspace_router
 from .workspaces_orders import router as workspace_orders_router
 from .workspaces_ai import router as workspaces_ai_router
+from .workspaces_products import router as workspace_products_router
 
 production_mode = os.getenv("APP_ENV", "production").strip().casefold() == "production"
 logger = logging.getLogger(__name__)
@@ -72,12 +75,15 @@ app.include_router(accounts_saved_router)
 app.include_router(workspace_router)
 app.include_router(workspace_orders_router)
 app.include_router(workspaces_ai_router)
+app.include_router(workspace_products_router)
 app.include_router(trust_router)
 app.include_router(social_router)
 app.include_router(social_extra_router)
 app.include_router(reels_router)
 app.include_router(store_router)
+app.include_router(trends_router)
 app.include_router(uploads_router)
+app.include_router(verification_router)
 app.include_router(product_page_router)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="product-images")
 
