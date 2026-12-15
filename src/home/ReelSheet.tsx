@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ImagePlus, Loader2, Send, X } from "lucide-react";
-import { absolute, loadProducts, money, uploadPhoto, type WsProduct } from "../workspace/api";
+import { absolute, loadProducts, money, uploadPhoto, uploadVideo, type WsProduct } from "../workspace/api";
 import { createReel, type Reel } from "./reelsApi";
 
 /** A small card that adds one reel: a cover photo, a caption and an optional MP4 link. */
@@ -12,6 +12,8 @@ export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted
   const [productId, setProductId] = useState("");
   const [products, setProducts] = useState<WsProduct[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const videoRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -30,6 +32,19 @@ export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function uploadVideoFile(file: File) {
+    setUploadingVideo(true);
+    setError("");
+    try {
+      setVideo(await uploadVideo(file));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "The video did not upload.");
+    } finally {
+      setUploadingVideo(false);
+      if (videoRef.current) videoRef.current.value = "";
     }
   }
 
@@ -76,9 +91,18 @@ export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted
               <button type="button" aria-label="Remove photo" onClick={() => setPoster(null)}>✕</button>
             </div>
           )}
-          <label>Video link (MP4, optional)
+          <label>Video
+            <div className="ws-actions wrap">
+              <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden
+                onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadVideoFile(file); }} />
+              <button className="ws-button ghost small" type="button" disabled={uploadingVideo}
+                onClick={() => videoRef.current?.click()}>
+                {uploadingVideo ? <Loader2 className="spin" size={14} /> : <ImagePlus size={14} />} Upload video (9:16)
+              </button>
+              {video && <span className="ws-meta">Video ready</span>}
+            </div>
             <input value={video} onChange={(event) => setVideo(event.target.value)}
-              placeholder="https://…/reel.mp4" inputMode="url" />
+              placeholder="Or paste a video link (https://…)" inputMode="url" />
           </label>
           {products.length > 0 && (
             <label>Attach a product
@@ -103,7 +127,7 @@ export function ReelSheet({ onClose, onPosted }: { onClose: () => void; onPosted
             </button>
           </div>
           {error && <p className="ws-error">{error}</p>}
-          <p className="ws-muted">A reel plays in the vertical feed. Without a video link the cover photo is shown.</p>
+          <p className="ws-muted">A reel plays full screen like TikTok (9:16). Upload a video, or use a photo. MP4 works best.</p>
         </div>
       </div>
     </div>,
