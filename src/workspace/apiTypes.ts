@@ -1,5 +1,3 @@
-import { apiBase } from "../api";
-
 export type Shop = {
   shop_name: string;
   town: string;
