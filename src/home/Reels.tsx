@@ -5,7 +5,7 @@ import { ReelCard } from "./ReelCard";
 import { ReelSheet } from "./ReelSheet";
 import { DEMO_REELS, whenAgo } from "./demo";
 import { money } from "../workspace/api";
-import { deleteReel, likeReel, loadReels, type Reel } from "./reelsApi";
+import { commentReel, deleteReel, likeReel, loadReels, type Reel } from "./reelsApi";
 import "./home.css";
 import "./post.css";
 import "./reels.css";
@@ -23,7 +23,15 @@ export function Reels() {
   useEffect(() => {
     let live = true;
     void loadReels()
-      .then((body) => live && setReels(body.reels))
+      .then((body) => {
+        if (!live) return;
+        setReels(body.reels);
+        // The newest uploaded reel is always the first one on screen.
+        if (body.reels.length > 0) {
+          setActiveId(body.reels[0].id);
+          window.requestAnimationFrame(() => scrollerRef.current?.scrollTo({ top: 0 }));
+        }
+      })
       .catch((problem: Error) => live && setError(problem.message))
       .finally(() => live && setLoading(false));
     return () => { live = false; };
@@ -64,6 +72,11 @@ export function Reels() {
     }
   }
 
+  async function addComment(reel: Reel, text: string) {
+    const next = await commentReel(reel.id, text);
+    setReels((current) => current.map((row) => (row.id === next.id ? next : row)));
+  }
+
   async function remove(reel: Reel) {
     try {
       await deleteReel(reel.id);
@@ -97,13 +110,15 @@ export function Reels() {
             productName={reel.product?.name ?? null}
             productLink={reel.product ? reel.product.link : null}
             likes={reel.likes} liked={reel.liked} demo={false}
+            comments={reel.comments ?? []} commentCount={reel.comment_count ?? 0}
+            onComment={(text) => addComment(reel, text)}
             onLike={() => void likeReal(reel)}
             onDelete={reel.mine ? () => void remove(reel) : undefined}
             ask={reel.caption || "Find this product"}
           />
         ))}
 
-        {DEMO_REELS.map((reel) => (
+        {!loading && DEMO_REELS.map((reel) => (
           <ReelCard key={reel.id} reelId={reel.id} active={currentId === reel.id}
             poster={null} video={null} art={reel.art}
             shop={reel.shop} town={reel.town} verified={reel.verified} at="Just now"
