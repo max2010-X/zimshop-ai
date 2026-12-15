@@ -8,6 +8,9 @@ export type ReelProduct = {
   photo: string | null;
   town: string;
   link: string;
+  business_url?: string;
+  shop_name?: string;
+  shop_avatar?: string | null;
 };
 
 export type Reel = {
@@ -21,6 +24,9 @@ export type Reel = {
   caption: string;
   poster_url: string | null;
   video_url: string | null;
+  audio_url?: string | null;
+  audio_title?: string;
+  business_url?: string;
   product: ReelProduct | null;
   likes: number;
   liked: boolean;
@@ -56,6 +62,8 @@ export const createReel = (reel: {
   caption?: string;
   poster_url?: string | null;
   video_url?: string | null;
+  audio_url?: string | null;
+  audio_title?: string;
   product_id?: string | null;
 }) => request<Reel>("/api/reels", { method: "POST", body: JSON.stringify(reel) });
 

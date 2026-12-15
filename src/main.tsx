@@ -4,6 +4,7 @@ import App from "./App";
 import { Home } from "./home/Home";
 import { Profile } from "./home/Profile";
 import { Reels } from "./home/Reels";
+import { BusinessPage } from "./store/BusinessPage";
 import { Store } from "./store/Store";
 import "./styles.css";
 import "./products.css";
@@ -12,9 +13,16 @@ import "./pills.css";
 const readView = (): string => window.location.hash.replace(/^#\/?/, "").replace(/\/$/, "");
 const asked = (): boolean => new URLSearchParams(window.location.search).has("ask");
 
+function BusinessRoute({ raw }: { raw: string }) {
+  const [path, query] = raw.split("?");
+  const id = decodeURIComponent(path.replace(/^business\/?/, "").split("/")[0] || "");
+  const productId = new URLSearchParams(query || "").get("product") || undefined;
+  return <BusinessPage id={id} productId={productId} />;
+}
+
 /**
- * The home page is the first screen. Reels and Profile are hash routes, and
- * every other route opens the chat and its workspace screens.
+ * The home page is the first screen. Reels, Store, Profile and a public
+ * business page are hash routes, and every other route opens the chat.
  */
 function Router() {
   const [view, setView] = useState<string>(readView);
@@ -33,6 +41,7 @@ function Router() {
   if (view === "reels") return <Reels />;
   if (view === "store") return <Store />;
   if (view === "profile") return <Profile />;
+  if (view.startsWith("business/")) return <BusinessRoute raw={view} />;
   if (view === "") return <Home />;
   return <App />;
 }

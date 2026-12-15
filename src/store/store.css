@@ -223,4 +223,8 @@
 .store-wa:hover { filter: brightness(1.05); }
 .store-wa:disabled { opacity: .7; cursor: progress; }
 
-.store-shop-img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; vertical-align: -3px; margin-right: 4px; }
+.store-shop-img {
+  flex: 0 0 auto; display: inline-block; width: 20px; height: 20px;
+  border-radius: 50%; object-fit: cover; object-position: center;
+  vertical-align: middle; margin-right: 4px;
+}
