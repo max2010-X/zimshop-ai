@@ -222,3 +222,5 @@
 .store-wa.lime { background: var(--lime); color: var(--lime-ink); }
 .store-wa:hover { filter: brightness(1.05); }
 .store-wa:disabled { opacity: .7; cursor: progress; }
+
+.store-shop-img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; vertical-align: -3px; margin-right: 4px; }
