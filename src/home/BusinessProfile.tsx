@@ -1,126 +1,152 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck, Box, ChevronRight, Loader2, MessageCircle, Package, Plus, Settings, ShoppingBag, Store } from "lucide-react";
-import { BottomNav } from "./BottomNav";
-import { loadOrders, loadProducts, loadShop, money, type Shop, type WsOrder, type WsProduct } from "../workspace/api";
+import { createPortal } from "react-dom";
+import {
+  BadgeCheck, ChevronRight, Eye, Loader2, Package, Plus, ReceiptText, Settings, Share2, Star, Store,
+} from "lucide-react";
+import { WorkspaceShell } from "../workspace/Shell";
+import { AccountButton } from "../workspace/Account";
+import { ProfileSettings } from "./Profile";
+import { absolute, loadOrders, loadProducts, loadShop, money, type Account, type Shop, type WsOrder, type WsProduct } from "../workspace/api";
 import "./profile.css";
 
-type BizAccount = { name: string; phone: string; account_type: "business" | "creator" };
+const LINKS = [
+  { href: "#/shop", label: "My Shop", note: "Name, town, phone and hours", Icon: Store },
+  { href: "#/products", label: "My Products", note: "Add, edit and boost stock", Icon: Package },
+  { href: "#/orders", label: "My Orders", note: "Enquiries and confirmed sales", Icon: ReceiptText },
+  { href: "#/reels", label: "Reels", note: "Show a product in a short video", Icon: Share2 },
+];
 
-/** A Shopify-style business profile: shop card, numbers, and links to My Shop. */
-export function BusinessProfile({ account, onOpenSettings }: { account: BizAccount; onOpenSettings: () => void }) {
+/** A business account, built like a shop dashboard. */
+export function BusinessProfile({ account }: { account: Account }) {
   const [shop, setShop] = useState<Shop | null>(null);
   const [products, setProducts] = useState<WsProduct[]>([]);
   const [orders, setOrders] = useState<WsOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [settings, setSettings] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void Promise.all([loadShop().catch(() => null), loadProducts().catch(() => []), loadOrders("seller").catch(() => [])])
-      .then(([s, p, o]) => {
+    void Promise.all([loadShop(), loadProducts(), loadOrders("seller")])
+      .then(([nextShop, nextProducts, nextOrders]) => {
         if (!live) return;
-        setShop(s);
-        setProducts(p);
-        setOrders(o);
+        setShop(nextShop);
+        setProducts(nextProducts);
+        setOrders(nextOrders);
       })
-      .finally(() => live && setLoading(false));
+      .catch((problem: Error) => live && setError(problem.message));
     return () => { live = false; };
   }, []);
 
-  const liveCount = products.filter((p) => p.status === "live").length;
-  const pending = orders.filter((o) => o.status === "enquiry_sent" || o.status === "awaiting_merchant").length;
-  const sales = orders.filter((o) => o.status === "completed").reduce((sum, o) => sum + o.total, 0);
-  const views = products.reduce((sum, p) => sum + p.views, 0);
+  const name = shop?.shop_name || account.name;
+  const sales = orders.filter((order) => ["confirmed", "preparing", "ready", "completed"].includes(order.status)).length;
+  const enquiries = orders.length;
+  const views = products.reduce((total, product) => total + (product.views || 0), 0);
 
   return (
-    <div className="store">
-      <header className="store-top">
-        <div className="store-bar">
-          <p className="pro-title">Profile</p>
-          <span className="grow" />
-          <button className="icon-button" type="button" aria-label="Settings" onClick={onOpenSettings}><Settings size={20} /></button>
-        </div>
-      </header>
+    <WorkspaceShell navKey="profile" title="Business" subtitle="Your shop at a glance.">
+      <div className="ws-body">
+        {error && <p className="ws-error">{error}</p>}
 
-      <main className="pro-page">
-        <section className="biz-hero">
-          <div className="biz-mark" aria-hidden="true">
-            <Store size={26} />
+        <section className="biz-head">
+          <div className="biz-logo">
+            {shop?.logo_url
+              ? <img src={absolute(shop.logo_url)} alt="" />
+              : <span>{name.slice(0, 1).toUpperCase()}</span>}
           </div>
           <div className="biz-id">
-            <p className="biz-name">{shop?.name || account.name}</p>
-            <p className="biz-kind">
-              <span className="biz-tag">Business account</span>
-              {shop?.verification_status === "verified" && <span className="biz-verified"><BadgeCheck size={14} /> Verified</span>}
-            </p>
-            <p className="ws-meta">{shop?.town || "Zimbabwe"} · {account.phone}</p>
+            <h2>{name}{shop?.verified && <BadgeCheck className="tick" size={16} />}</h2>
+            <p>{shop?.town || "Zimbabwe"} · {account.phone}</p>
+            <span className="biz-chip">Business account</span>
+          </div>
+          <div className="biz-head-actions">
+            <button className="icon-button" type="button" aria-label="Settings" onClick={() => setSettings(true)}>
+              <Settings size={19} />
+            </button>
+            <AccountButton />
           </div>
         </section>
 
-        {loading ? (
-          <p className="ws-loading"><Loader2 className="spin" size={16} /> Loading your shop…</p>
-        ) : (
-          <>
-            <section className="pro-stats">
-              <div className="pro-stat"><b>{liveCount}</b><span>Products</span></div>
-              <div className="pro-stat"><b>{pending}</b><span>New orders</span></div>
-              <div className="pro-stat"><b>{views}</b><span>Views</span></div>
-              <div className="pro-stat"><b>{money(sales)}</b><span>Sales</span></div>
-            </section>
+        <section className="biz-stats">
+          <div><b>{products.length}</b><small>Products</small></div>
+          <div><b>{enquiries}</b><small>Enquiries</small></div>
+          <div><b>{sales}</b><small>Sales</small></div>
+          <div><b>{views}</b><small>Views</small></div>
+        </section>
 
-            <div className="pro-actions">
-              <a className="pro-action primary" href="#/my-shop"><Plus size={16} /> Add product</a>
-              <a className="pro-action" href="#/orders"><Package size={16} /> Orders</a>
+        <div className="biz-actions">
+          <a className="ws-button" href="#/products"><Plus size={16} /> Add product</a>
+          <a className="ws-button ghost" href="#/shop"><Store size={16} /> Shop settings</a>
+        </div>
+
+        <section className="ws-card">
+          <header className="biz-card-head">
+            <h3>Your products</h3>
+            <a href="#/products">See all <ChevronRight size={14} /></a>
+          </header>
+          {products.length === 0 ? (
+            <div className="ws-empty">
+              <Package size={24} />
+              <h3>No products yet</h3>
+              <p>Add your first product. It shows in the store and in the AI answer.</p>
+              <a className="ws-button" href="#/products">Add a product</a>
             </div>
+          ) : (
+            <ul className="biz-products">
+              {products.slice(0, 4).map((product) => (
+                <li key={product.id}>
+                  <div className="biz-photo">
+                    {product.photos[0]
+                      ? <img src={absolute(product.photos[0])} alt="" loading="lazy" />
+                      : <span aria-hidden="true">🛍️</span>}
+                  </div>
+                  <div className="biz-product-info">
+                    <b>{product.name}</b>
+                    <small>{money(product.price)} · {product.stock} in stock</small>
+                  </div>
+                  <span className={`biz-state ${product.status}`}>{product.status === "live" ? "Live" : "Draft"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-            <section className="biz-card">
-              <p className="biz-card-title">Your shop</p>
-              <a className="biz-row" href="#/shop">
-                <span className="biz-row-icon"><Store size={18} /></span>
-                <span className="biz-row-text"><b>My shop</b><small>Shop details and profile</small></span>
+        <section className="ws-card">
+          <header className="biz-card-head"><h3>Shortcuts</h3></header>
+          <div className="profile-links">
+            {LINKS.map(({ href, label, note, Icon }) => (
+              <a key={href} className="profile-link" href={href}>
+                <span className="profile-link-icon"><Icon size={18} /></span>
+                <span><b>{label}</b><small>{note}</small></span>
                 <ChevronRight size={17} />
               </a>
-              <a className="biz-row" href="#/products">
-                <span className="biz-row-icon"><ShoppingBag size={18} /></span>
-                <span className="biz-row-text"><b>My products</b><small>{products.length} product{products.length === 1 ? "" : "s"} in your shop</small></span>
-                <ChevronRight size={17} />
-              </a>
-              <a className="biz-row" href="#/orders">
-                <span className="biz-row-icon"><Box size={18} /></span>
-                <span className="biz-row-text"><b>Orders</b><small>{pending > 0 ? `${pending} waiting for you` : "No new orders"}</small></span>
-                <ChevronRight size={17} />
-              </a>
-              <a className="biz-row" href="#/chat">
-                <span className="biz-row-icon"><MessageCircle size={18} /></span>
-                <span className="biz-row-text"><b>Ask ZimShop AI</b><small>Help with products and selling</small></span>
-                <ChevronRight size={17} />
-              </a>
-            </section>
+            ))}
+          </div>
+        </section>
 
-            {products.length > 0 && (
-              <section className="biz-card">
-                <p className="biz-card-title">Your products</p>
-                <div className="biz-products">
-                  {products.slice(0, 6).map((product) => (
-                    <a key={product.id} className="biz-product" href="#/products">
-                      <div className="biz-product-pic">
-                        {product.photo ? <img src={product.photo.startsWith("http") ? product.photo : product.photo} alt="" /> : <span aria-hidden="true">🛍️</span>}
-                      </div>
-                      <p className="biz-product-name">{product.name}</p>
-                      <p className="biz-product-price">{money(product.price)}</p>
-                    </a>
-                  ))}
-                </div>
-              </section>
-            )}
+        <section className="ws-card">
+          <header className="biz-card-head"><h3>Trust</h3></header>
+          <p className="ws-meta">
+            <Star size={13} /> {(shop?.rating ?? 5).toFixed(1)} stars · {sales} completed sales
+          </p>
+          <p className="ws-muted">
+            A buyer clicking WhatsApp is an enquiry. Only you confirm the order. ZimShop takes no payment.
+          </p>
+          <a className="ws-button ghost small" href="#/shop"><Eye size={14} /> Ask for the verified badge</a>
+        </section>
+      </div>
 
-            {!shop && (
-              <p className="store-note">Open <a className="inline-link" href="#/shop">My shop</a> to set your shop name and start listing products.</p>
-            )}
-          </>
-        )}
-      </main>
-
-      <BottomNav active="profile" />
-    </div>
+      {settings && createPortal(
+        <ProfileSettingsFor account={account} onClose={() => setSettings(false)} />,
+        document.body,
+      )}
+    </WorkspaceShell>
   );
+}
+
+function ProfileSettingsFor({ account, onClose }: { account: Account; onClose: () => void }) {
+  return <ProfileSettings account={{ name: account.name, account_type: account.account_type }} onClose={onClose} />;
+}
+
+export function ProfileLoading() {
+  return <p className="ws-loading"><Loader2 className="spin" size={16} /> Loading your shop…</p>;
 }
