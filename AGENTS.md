@@ -16,7 +16,7 @@
 - The feed, SnapFind, TrendGraph and verification live in `backend/app/social.py`. Reels live in `backend/app/reels.py` and reuse the feed tables (`kind="reel"`), so no new table is needed. Feed, reel and moderation data belong to `owner_key`.
 - A reel is a cover photo plus an optional MP4 link. Reels play in the vertical screen from `src/home/Reels.tsx`; a reel with no video link shows the cover photo. Do not claim a reel is a real video when it is a still photo.
 - Demo posts and demo reels live in `src/home/demo.ts`, and demo store items in `src/store/demoProducts.ts`. Their photos are free stock photos loaded from Pexels or Unsplash URLs, not real shop photos. They carry a Demo mark. Never present a demo shop, price or like count as real data.
-- Visitors who are not signed in see the `WatchLearn` card with the tutorial video at `/tutorial.mp4`. The video is made from the real site screens. Keep the card and the download link working.
+- Visitors who are not signed in see the `WatchLearn` card with the tutorial video made from the real site screens. The video and poster are durable uploads on the server under `/uploads/videos/` and `/uploads/avatars/`. Keep the card and the download link working.
 - SnapFind matches by a colour and shape signature only. Never say two products are the same item; say that they look alike.
 - A verified badge needs six written checks and a moderator with `ADMIN_KEY`, or the checks alone when `ADMIN_KEY` is not set. Never show the badge without a `ShopVerification` row.
 - Uploaded photos are written under `UPLOAD_DIR` from `backend/app/media.py` and served at `/uploads`.

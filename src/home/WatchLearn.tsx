@@ -1,10 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { Download, PlayCircle, UserRound, X } from "lucide-react";
+import { apiBase } from "../api";
 import { readToken } from "../workspace/api";
 import "./watch.css";
 
-const VIDEO_URL = "/tutorial.mp4";
+// The tutorial video and its poster are made from the real site screens and
+// stored as durable uploads on the ZimShop AI server.
+const VIDEO_PATH = "/uploads/videos/504b4149bb83b9686734e59f8db07c72.mp4";
+const POSTER_PATH = "/uploads/avatars/55dfc983fc40a14d79bbe7dd82ab1991.jpg";
+const VIDEO_URL = `${apiBase}${VIDEO_PATH}`;
+const POSTER_URL = `${apiBase}${POSTER_PATH}`;
+const DOWNLOAD_NAME = "zimshop-tutorial.mp4";
 
 /**
  * A pop-up card for visitors who are not signed in. It shows the short
@@ -14,6 +21,7 @@ const VIDEO_URL = "/tutorial.mp4";
 export function WatchLearn() {
   const [signedIn, setSignedIn] = useState(() => Boolean(readToken()));
   const [open, setOpen] = useState(() => !readToken());
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     const onAccount = () => {
@@ -28,6 +36,29 @@ export function WatchLearn() {
       window.removeEventListener("storage", onAccount);
     };
   }, []);
+
+  async function downloadVideo(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const response = await fetch(VIDEO_URL);
+      if (!response.ok) throw new Error("Could not get the video.");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = DOWNLOAD_NAME;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch {
+      window.open(VIDEO_URL, "_blank", "noopener");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   if (!open || signedIn) return null;
 
@@ -48,15 +79,16 @@ export function WatchLearn() {
         </p>
 
         <div className="watch-video">
-          <video controls playsInline preload="metadata" poster="/tutorial-poster.jpg" aria-label="ZimShop AI tutorial video">
+          <video controls playsInline preload="metadata" poster={POSTER_URL} aria-label="ZimShop AI tutorial video">
             <source src={VIDEO_URL} type="video/mp4" />
             Your browser cannot play this video. Use the download button below.
           </video>
         </div>
 
         <div className="watch-actions">
-          <a className="watch-download" href={VIDEO_URL} download="zimshop-tutorial.mp4">
-            <Download size={16} /> Download video
+          <a className="watch-download" href={VIDEO_URL} download={DOWNLOAD_NAME}
+            onClick={(event) => void downloadVideo(event)}>
+            <Download size={16} /> {downloading ? "Downloading…" : "Download video"}
           </a>
           <a className="watch-signin" href="#/profile" onClick={() => setOpen(false)}>
             <UserRound size={16} /> Sign in or create account
