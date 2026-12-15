@@ -73,7 +73,7 @@ export function CreatorProfile({ account }: { account: Account }) {
 
         <section className="creator-head">
           <div className="creator-photo">
-            <span>{account.name.slice(0, 1).toUpperCase() || "Z"}</span>
+            {account.avatar_url ? <img src={absolute(account.avatar_url)} alt="" /> : <span>{account.name.slice(0, 1).toUpperCase() || "Z"}</span>}
             <span className="creator-ring" aria-hidden="true" />
           </div>
           <div className="creator-id">
@@ -148,7 +148,7 @@ export function CreatorProfile({ account }: { account: Account }) {
       </div>
 
       {settings && createPortal(
-        <ProfileSettings account={{ name: account.name, account_type: account.account_type }}
+        <ProfileSettings account={account}
           onClose={() => setSettings(false)} />,
         document.body,
       )}
@@ -165,7 +165,10 @@ export function CreatorProfile({ account }: { account: Account }) {
               <label>Your name
                 <input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} />
               </label>
-              <p className="ws-muted">Your handle is {handle}. It follows your name.</p>
+              <p className="ws-muted">Your handle is {handle}. It follows your name. Your name and photo show on every reel, post and product.</p>
+              <label>Short bio
+                <input value={account.bio || ""} readOnly placeholder="Add your bio in Settings" />
+              </label>
               <button className="ws-button" type="button" disabled={!name.trim()} onClick={() => void saveName()}>
                 Save
               </button>
