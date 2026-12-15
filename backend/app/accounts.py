@@ -23,12 +23,12 @@ from sqlalchemy.orm import Session
 
 from .database import get_session
 from .models import (
-    AccountSession, SavedProduct, ShopAccount, ShopOrder, ShopProduct, ShopProfile,
+    AccountInvite, AccountSession, ShopAccount, ShopOrder, ShopProduct, ShopProfile,
 )
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 
-SESSION_DAYS = 60
+SESSION_DAYS = 365  # one sign-in stays for a year, like other apps
 ROLES = {"seller", "buyer"}
 # A business account sells products in My Shop. A creator account posts reels and
 # videos. One phone holds one account, and the account can switch type at any time.
@@ -47,16 +47,14 @@ class RegisterPayload(BaseModel):
 class AccountPatch(BaseModel):
     name: str | None = Field(default=None, max_length=120)
     account_type: str | None = Field(default=None, max_length=20)
+    avatar_url: str | None = Field(default=None, max_length=1000)
+    bio: str | None = Field(default=None, max_length=160)
 
 
 class LoginPayload(BaseModel):
     phone: str = Field(min_length=9, max_length=40)
     password: str = Field(min_length=1, max_length=128)
 
-
-class SavedPayload(BaseModel):
-    product_id: UUID
-    alert_price: float | None = Field(default=None, ge=0)
 
 
 def normalize_phone(phone: str) -> str:
@@ -130,6 +128,14 @@ def owner_key(request: Request, session: Session) -> str:
     return account_key(account) if account else browser_key(request)
 
 
+def require_account(request: Request, session: Session) -> ShopAccount:
+    """Actions need a signed-in account: like, comment, post, order, save."""
+    account = current_account(request, session)
+    if account is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in first. Tap Profile, then Sign in.")
+    return account
+
+
 def _start_session(session: Session, account: ShopAccount) -> tuple[str, str]:
     token = secrets.token_urlsafe(32)
     session.add(AccountSession(
@@ -165,12 +171,18 @@ def _claim_browser(session: Session, guest: str, key: str, role: str) -> None:
 
 
 def account_dict(account: ShopAccount) -> dict[str, Any]:
+    sent = int(getattr(account, "invites_sent", 0) or 0)
     return {
         "key": account_key(account),
         "name": account.name,
         "phone": account.phone,
         "role": account.role,
         "account_type": account.account_type or "business",
+        "avatar_url": getattr(account, "avatar_url", None),
+        "bio": getattr(account, "bio", "") or "",
+        "invites_sent": sent,
+        "invites_needed": max(0, 3 - sent),
+        "invites_done": sent >= 3,
     }
 
 
@@ -181,150 +193,3 @@ def _clean_type(value: str | None) -> str | None:
 
 def _role_for(kind: str) -> str:
     return "seller" if kind == "business" else "buyer"
-
-
-@router.post("/auth/register", status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    phone = normalize_phone(payload.phone)
-    if len(phone) < 9:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Type a full phone number, like 0771 234 567.")
-    if session.scalar(select(ShopAccount).where(ShopAccount.phone == phone)) is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That phone already has an account. Log in instead.")
-    role = payload.role.strip().casefold() if payload.role.strip().casefold() in ROLES else "seller"
-    kind = _clean_type(payload.account_type) or ("creator" if role == "buyer" else "business")
-    account = ShopAccount(
-        phone=phone,
-        name=payload.name.strip() or "ZimShop user",
-        role=_role_for(kind),
-        account_type=kind,
-        password_hash=hash_password(payload.password),
-    )
-    session.add(account)
-    session.commit()
-    session.refresh(account)
-    _claim_browser(session, browser_key(request), account_key(account), account.role)
-    token, key = _start_session(session, account)
-    return {"token": token, "account": {**account_dict(account), "key": key}}
-
-
-@router.post("/auth/login")
-def login(payload: LoginPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    phone = normalize_phone(payload.phone)
-    account = session.scalar(select(ShopAccount).where(ShopAccount.phone == phone))
-    if account is None or not verify_password(payload.password, account.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="That phone and password do not match.")
-    _claim_browser(session, browser_key(request), account_key(account), account.role)
-    token, key = _start_session(session, account)
-    return {"token": token, "account": {**account_dict(account), "key": key}}
-
-
-@router.get("/auth/me")
-def me(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    account = current_account(request, session)
-    return {"account": account_dict(account) if account else None}
-
-
-@router.patch("/auth/me")
-def update_me(payload: AccountPatch, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    """Rename the account or switch between a business account and a creator account."""
-    account = current_account(request, session)
-    if account is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in first.")
-    if payload.name is not None and payload.name.strip():
-        account.name = payload.name.strip()
-    if payload.account_type is not None:
-        kind = _clean_type(payload.account_type)
-        if kind is None:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose a business account or a creator account.")
-        account.account_type = kind
-        account.role = _role_for(kind)
-    session.commit()
-    return {"account": account_dict(account)}
-
-
-@router.post("/auth/logout")
-def logout(request: Request, session: Session = Depends(get_session)) -> dict[str, bool]:
-    token = _bearer(request)
-    if token:
-        row = session.get(AccountSession, _token_hash(token))
-        if row is not None:
-            session.delete(row)
-            session.commit()
-    return {"ok": True}
-
-
-def _product_photo(product: ShopProduct) -> str | None:
-    photos = [str(item) for item in (product.photos or [])]
-    return photos[0] if photos else None
-
-
-def saved_dict(item: SavedProduct, product: ShopProduct | None, shop_name: str) -> dict[str, Any]:
-    price = round(float(product.price or 0), 2) if product else 0.0
-    alert = item.alert_price
-    dropped = bool(product and alert is not None and price <= alert)
-    return {
-        "id": str(item.id),
-        "product_id": str(item.product_id),
-        "name": product.name if product else "Product removed",
-        "price": price,
-        "photo": _product_photo(product) if product else None,
-        "town": product.town if product else "",
-        "shop_name": shop_name,
-        "status": product.status if product else "gone",
-        "product_link": f"/product/{item.product_id}" if product else "",
-        "alert_price": alert,
-        "price_dropped": dropped,
-        "saved_at": item.created_at.isoformat() if item.created_at else None,
-    }
-
-
-@router.get("/saved")
-def list_saved(request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    owner = owner_key(request, session)
-    items = list(session.scalars(
-        select(SavedProduct).where(SavedProduct.owner_key == owner).order_by(SavedProduct.created_at.desc())
-    ))
-    products = {}
-    for item in items:
-        products[item.product_id] = session.get(ShopProduct, item.product_id)
-    shops = {
-        product.client_id: (session.get(ShopProfile, product.client_id).shop_name if session.get(ShopProfile, product.client_id) else "")
-        for product in products.values() if product is not None
-    }
-    return {
-        "saved": [
-            saved_dict(item, products[item.product_id], shops.get(products[item.product_id].client_id, "") if products[item.product_id] else "")
-            for item in items
-        ]
-    }
-
-
-@router.post("/saved", status_code=status.HTTP_201_CREATED)
-def save_product(payload: SavedPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
-    owner = owner_key(request, session)
-    product = session.get(ShopProduct, payload.product_id)
-    if product is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This product is no longer available.")
-    item = session.scalar(select(SavedProduct).where(
-        SavedProduct.owner_key == owner, SavedProduct.product_id == product.id,
-    ))
-    if item is None:
-        item = SavedProduct(owner_key=owner, product_id=product.id, alert_price=payload.alert_price)
-        session.add(item)
-    else:
-        item.alert_price = payload.alert_price
-    session.commit()
-    session.refresh(item)
-    profile = session.get(ShopProfile, product.client_id)
-    return saved_dict(item, product, profile.shop_name if profile else "")
-
-
-@router.delete("/saved/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-def unsave_product(product_id: UUID, request: Request, session: Session = Depends(get_session)) -> None:
-    owner = owner_key(request, session)
-    item = session.scalar(select(SavedProduct).where(
-        SavedProduct.owner_key == owner, SavedProduct.product_id == product_id,
-    ))
-    if item is not None:
-        session.delete(item)
-        session.commit()
