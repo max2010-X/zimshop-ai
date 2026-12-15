@@ -24,6 +24,9 @@ from .accounts_saved import router as accounts_saved_router
 from .assistant import router as assistant_router
 from .database import Base, engine
 from .media import UPLOAD_DIR
+from .accounts_auth import router as accounts_auth_router
+from .social_feed import router as social_feed_router
+from .workspaces_shop import router as workspace_shop_router
 from .product_page import router as product_page_router
 from .reels import router as reels_router
 from .social import router as social_router
@@ -84,6 +87,9 @@ app.include_router(store_router)
 app.include_router(trends_router)
 app.include_router(uploads_router)
 app.include_router(verification_router)
+app.include_router(accounts_auth_router)
+app.include_router(social_feed_router)
+app.include_router(workspace_shop_router)
 app.include_router(product_page_router)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="product-images")
 
