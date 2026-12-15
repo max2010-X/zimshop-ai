@@ -15,15 +15,15 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import Response
 
 from .accounts import router as accounts_router
 from .accounts_saved import router as accounts_saved_router
 from .assistant import router as assistant_router
 from .database import Base, engine
-from .media import UPLOAD_DIR
+from .media_store import read_upload
 from .accounts_auth import router as accounts_auth_router
 from .social_feed import router as social_feed_router
 from .workspaces_shop import router as workspace_shop_router
@@ -91,7 +91,34 @@ app.include_router(accounts_auth_router)
 app.include_router(social_feed_router)
 app.include_router(workspace_shop_router)
 app.include_router(product_page_router)
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="product-images")
+
+@app.get("/uploads/{relative:path}")
+def serve_upload(relative: str, request: Request) -> Response:
+    """Serve an uploaded photo, reel or sound from the database (or local disk)."""
+    found = read_upload(relative)
+    if found is None:
+        raise HTTPException(status_code=404, detail="File not found.")
+    data, content_type = found
+    headers = {"Cache-Control": "public, max-age=86400", "Accept-Ranges": "bytes"}
+    start, end, code = 0, len(data) - 1, 200
+    asked = request.headers.get("range", "")
+    if asked.startswith("bytes=") and data:
+        left, _, right = asked[6:].split(",")[0].strip().partition("-")
+        try:
+            if left:
+                start, end = int(left), int(right) if right else len(data) - 1
+            else:
+                start, end = max(0, len(data) - int(right or 0)), len(data) - 1
+        except ValueError:
+            start, end = 0, len(data) - 1
+        if start >= len(data) or start > end:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{len(data)}"})
+        end = min(end, len(data) - 1)
+        code = 206
+        headers["Content-Range"] = f"bytes {start}-{end}/{len(data)}"
+    body = data[start:end + 1]
+    headers["Content-Length"] = str(len(body))
+    return Response(content=body, status_code=code, media_type=content_type, headers=headers)
 
 
 @app.on_event("startup")

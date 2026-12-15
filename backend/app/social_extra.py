@@ -14,20 +14,19 @@ from sqlalchemy.orm import Session
 
 from .accounts import owner_key
 from .database import get_session
-from .media import UPLOAD_DIR
+from .media_store import read_upload, save_upload
 from .models import (
     FeedPost, ShopOrder, ShopProduct, ShopProfile, ShopVerification,
 )
 from .social import _first_photo, _iso, is_verified
 
 # Signature helpers (moved from social.py so each file stays small).
-def _local_path(url: str) -> str | None:
-    """Turn /uploads/... into a file path inside the upload folder."""
+def _local_path(url: str) -> bytes | None:
+    """Turn /uploads/... into the file bytes from the database or disk."""
     if not url or not url.startswith("/uploads/"):
         return None
-    relative = url[len("/uploads/"):].replace("..", "")
-    path = UPLOAD_DIR / relative
-    return str(path) if path.is_file() else None
+    found = read_upload(url[len("/uploads/"):])
+    return found[0] if found else None
 
 def _signature(data: bytes) -> list[float] | None:
     try:
@@ -71,11 +70,8 @@ async def snapfind(image: UploadFile = File(...), session: Session = Depends(get
     if signature is None:
         raise HTTPException(status_code=415, detail="The file is not a real image.")
 
-    folder = UPLOAD_DIR / "snap"
-    folder.mkdir(parents=True, exist_ok=True)
     filename = f"{secrets.token_hex(16)}{extension}"
-    (folder / filename).write_bytes(data)
-    photo_url = f"/uploads/snap/{filename}"
+    photo_url = save_upload("snap", filename, data, image.content_type)
 
     products = [
         product
@@ -86,14 +82,10 @@ async def snapfind(image: UploadFile = File(...), session: Session = Depends(get
     scored: list[tuple[float, ShopProduct]] = []
     for product in products:
         photo = _first_photo(product)
-        path = _local_path(photo) if photo else None
-        if not path:
+        raw = _local_path(photo) if photo else None
+        if not raw:
             continue
-        try:
-            with open(path, "rb") as handle:
-                other = _signature(handle.read())
-        except OSError:
-            continue
+        other = _signature(raw)
         if other is None:
             continue
         scored.append((_distance(signature, other), product))

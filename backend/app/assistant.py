@@ -31,7 +31,7 @@ from .ai_providers import (
     provider_config,
 )
 from .database import SessionLocal
-from .media import UPLOAD_DIR
+from .media_store import save_upload
 
 router = APIRouter(tags=["assistant"])
 logger = logging.getLogger(__name__)
@@ -186,11 +186,8 @@ async def upload_chat_photo(image: UploadFile = File(...)) -> dict[str, str]:
     if not valid_signature(contents):
         raise HTTPException(status_code=415, detail="The file is not a real image.")
 
-    folder = UPLOAD_DIR / "chat"
-    folder.mkdir(parents=True, exist_ok=True)
     filename = f"{secrets.token_hex(16)}{extension}"
-    (folder / filename).write_bytes(contents)
-    return {"url": f"/uploads/chat/{filename}"}
+    return {"url": save_upload("chat", filename, contents, image.content_type)}
 
 
 @router.post("/api/v1/chat")
