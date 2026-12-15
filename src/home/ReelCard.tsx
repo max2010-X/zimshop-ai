@@ -5,9 +5,10 @@ import { absolute } from "../workspace/api";
 export type ReelArt = { emoji: string; from: string; to: string };
 
 export function ReelCard({ poster, video, art, shop, town, verified, at, caption, price, productName, productLink,
-  likes, liked, demo, onLike, onDelete, ask }: {
+  likes, liked, demo, avatarUrl, onLike, onDelete, ask }: {
   poster: string | null;
   video: string | null;
+  avatarUrl?: string | null;
   art?: ReelArt;
   shop: string;
   town: string;
@@ -90,7 +91,7 @@ export function ReelCard({ poster, video, art, shop, town, verified, at, caption
 
       <div className="reel-info">
         <div className="reel-shop">
-          <span className="post-avatar small">{shop.slice(0, 1).toUpperCase()}</span>
+          <span className="post-avatar small">{avatarUrl ? <img src={absolute(avatarUrl)} alt="" /> : shop.slice(0, 1).toUpperCase()}</span>
           <div>
             <strong>{shop}{verified && <BadgeCheck className="tick" size={14} />}</strong>
             <p>{[town, at].filter(Boolean).join(" · ")}{demo ? " · Demo" : ""}</p>
