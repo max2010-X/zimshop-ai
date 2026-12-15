@@ -2,13 +2,20 @@
  * Demo content for the home page and the Reels screen.
  *
  * Nothing here is a real shop, a real price or a real order. Every card shows a
- * Demo mark. The picture is drawn with CSS gradients, so the site needs no
- * image files for the demo.
+ * Demo mark. The photos are free stock photos loaded from the internet
+ * (Pexels and Unsplash), not photos from a real Zimbabwean shop.
  */
 
 export type DemoComment = { author: string; body: string };
 
-export type DemoArt = { emoji: string; from: string; to: string };
+/** `url` is a stock photo on Pexels or Unsplash. `emoji` is only a fallback. */
+export type DemoArt = { url: string; emoji: string };
+
+const PHOTO = {
+  sneakers: "https://images.pexels.com/photos/6748242/pexels-photo-6748242.jpeg?auto=compress&cs=tinysrgb&w=900",
+  denim: "https://images.unsplash.com/photo-1551537482-f2075a1d41f2?auto=format&fit=crop&w=900&q=75",
+  phone: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=900&q=75",
+};
 
 export type DemoPost = {
   id: string;
@@ -33,9 +40,9 @@ export const DEMO_POSTS: DemoPost[] = [
     town: "Harare",
     at: "2h ago",
     verified: true,
-    art: { emoji: "👟", from: "#2a1d45", to: "#6c4bd8" },
+    art: { url: PHOTO.sneakers, emoji: "👟" },
     price: "$45",
-    caption: "Step up your style with these sneakers. Comfort. Quality. Great price.",
+    caption: "Step up your style with these purple and white sneakers. Comfort. Quality. Great price.",
     tags: ["#Fashion", "#Sneakers", "#ZimShopAI"],
     likes: 412,
     comments: [
@@ -51,7 +58,7 @@ export const DEMO_POSTS: DemoPost[] = [
     town: "Bulawayo",
     at: "5h ago",
     verified: true,
-    art: { emoji: "🧥", from: "#12253a", to: "#2f5d8a" },
+    art: { url: PHOTO.denim, emoji: "🧥" },
     price: "$18",
     caption: "Denim jackets just landed. Strong cloth, real pockets, sizes for men and women.",
     tags: ["#Fashion", "#Bulawayo", "#Jackets"],
@@ -69,7 +76,7 @@ export const DEMO_POSTS: DemoPost[] = [
     town: "Harare",
     at: "8h ago",
     verified: false,
-    art: { emoji: "📱", from: "#101010", to: "#3d5417" },
+    art: { url: PHOTO.phone, emoji: "📱" },
     price: "$120",
     caption: "New phone, sealed box, charger inside. Test it before you pay.",
     tags: ["#Tech", "#Deals", "#Harare"],
@@ -98,7 +105,7 @@ export const DEMO_REELS: DemoReel[] = [
     shop: "Fashion Hub",
     town: "Bulawayo",
     verified: true,
-    art: { emoji: "🧥", from: "#12253a", to: "#2f5d8a" },
+    art: { url: PHOTO.denim, emoji: "🧥" },
     caption: "Denim jackets in stock today. Sizes for men and women, strong cloth.",
     price: "$18",
     likes: 640,
@@ -109,7 +116,7 @@ export const DEMO_REELS: DemoReel[] = [
     shop: "ZimShop AI",
     town: "Harare",
     verified: true,
-    art: { emoji: "👟", from: "#2a1d45", to: "#6c4bd8" },
+    art: { url: PHOTO.sneakers, emoji: "👟" },
     caption: "Purple and white sneakers, fresh stock today. Sizes 6 to 11.",
     price: "$45",
     likes: 1284,
@@ -120,12 +127,17 @@ export const DEMO_REELS: DemoReel[] = [
     shop: "Tech Zone",
     town: "Harare",
     verified: false,
-    art: { emoji: "📱", from: "#101010", to: "#3d5417" },
+    art: { url: PHOTO.phone, emoji: "📱" },
     caption: "Unboxing the phone buyers ask for most. Charger and case included.",
     price: "$120",
     likes: 302,
     ask: "Find a phone with a charger and a case under $150",
   },
+];
+
+/** Every demo photo, so the browser can start loading them when the site opens. */
+export const DEMO_PHOTOS: string[] = [
+  ...new Set([...DEMO_POSTS.map((post) => post.art.url), ...DEMO_REELS.map((reel) => reel.art.url)]),
 ];
 
 export type Story = {

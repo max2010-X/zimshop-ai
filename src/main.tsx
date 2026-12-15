@@ -6,6 +6,9 @@ import { Profile } from "./home/Profile";
 import { Reels } from "./home/Reels";
 import { BusinessPage } from "./store/BusinessPage";
 import { Store } from "./store/Store";
+import { WatchLearn } from "./home/WatchLearn";
+import { DEMO_PHOTOS } from "./home/demo";
+import { DEMO_PRODUCT_PHOTOS } from "./store/demoProducts";
 import "./styles.css";
 import "./products.css";
 import "./pills.css";
@@ -46,9 +49,19 @@ function Router() {
   return <App />;
 }
 
+// Start loading every demo photo from the internet as soon as the site opens.
+for (const url of [...new Set([...DEMO_PHOTOS, ...DEMO_PRODUCT_PHOTOS])]) {
+  const image = new Image();
+  image.decoding = "async";
+  image.src = url;
+}
+
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Application root is missing.");
 
 ReactDOM.createRoot(rootElement).render(
-  <React.StrictMode><Router /></React.StrictMode>,
+  <React.StrictMode>
+    <Router />
+    <WatchLearn />
+  </React.StrictMode>,
 );

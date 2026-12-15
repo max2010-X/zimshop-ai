@@ -34,9 +34,8 @@ export function DemoCard({ post, following, liked, saved, onFollow, onLike, onSa
         </button>
       </header>
 
-      <div className="post-media demo-art"
-        style={{ backgroundImage: `linear-gradient(150deg, ${post.art.from}, ${post.art.to})` }}>
-        <span className="demo-art-emoji" aria-hidden="true">{post.art.emoji}</span>
+      <div className="post-media demo-art">
+        <img src={post.art.url} alt={`${post.shop} demo photo`} loading="eager" decoding="async" />
         <span className="demo-art-note">Demo photo</span>
         <span className="post-price">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
