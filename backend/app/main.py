@@ -32,6 +32,8 @@ from .store import router as store_router
 from .trust import router as trust_router
 from .uploads_api import router as uploads_router
 from .workspaces import router as workspace_router
+from .workspaces_orders import router as workspace_orders_router
+from .workspaces_ai import router as workspaces_ai_router
 
 production_mode = os.getenv("APP_ENV", "production").strip().casefold() == "production"
 logger = logging.getLogger(__name__)
@@ -68,6 +70,8 @@ app.include_router(assistant_router)
 app.include_router(accounts_router)
 app.include_router(accounts_saved_router)
 app.include_router(workspace_router)
+app.include_router(workspace_orders_router)
+app.include_router(workspaces_ai_router)
 app.include_router(trust_router)
 app.include_router(social_router)
 app.include_router(social_extra_router)
