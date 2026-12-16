@@ -15,6 +15,8 @@ export const signIn = (phone: string, password: string) =>
 export const updateAccount = (patch: { name?: string; account_type?: AccountType; avatar_url?: string | null; bio?: string }) =>
   request<{ account: Account }>("/api/auth/me", { method: "PATCH", body: JSON.stringify(patch) });
 export const signOut = () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" });
+export const deleteAccount = (password: string) =>
+  request<{ ok: boolean }>("/api/auth/delete", { method: "POST", body: JSON.stringify({ password }) });
 export const sendInvite = (friendPhone = "") =>
   request<{ account: Account }>("/api/auth/invite", { method: "POST", body: JSON.stringify({ friend_phone: friendPhone }) });
 export const inviteLink = (): string => {

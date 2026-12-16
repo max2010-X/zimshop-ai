@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Clapperboard, Loader2, LogOut, Store, UserRound } from "lucide-react";
+import { Check, Clapperboard, Loader2, LogOut, Store, Trash2, UserRound } from "lucide-react";
 import {
   absolute, getAccount, readToken, signIn, signOut, signUp,
   updateAccount, writeToken, type Account, type AccountType,
 } from "./api";
+import { deleteAccount } from "./apiAuth";
 import "./account.css";
 import { InviteSteps, ProfilePic } from "./AccountExtra";
 export { InviteSteps, ProfilePic };
@@ -80,6 +81,7 @@ export function AccountButton() {
                   <button className="ws-button ghost" type="button" onClick={() => void leave()}>
                     <LogOut size={15} /> Log out
                   </button>
+                  <DeleteAccount />
                 </section>
               ) : (
                 <AuthForm onDone={() => setOpen(false)} />
@@ -134,6 +136,58 @@ function TypeSwitch({ account }: { account: Account }) {
     </div>
   );
 }
+
+
+/** Delete the signed-in account. Asks for the password first. */
+function DeleteAccount() {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function remove() {
+    if (busy || !password) return;
+    setBusy(true);
+    setError("");
+    try {
+      await deleteAccount(password);
+      writeToken(null);
+      setOpen(false);
+      window.dispatchEvent(new Event("zimshop:account"));
+      window.location.reload();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not delete the account.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button className="ws-button ghost danger" type="button" onClick={() => setOpen(true)}>
+        <Trash2 size={15} /> Delete account
+      </button>
+    );
+  }
+  return (
+    <div className="ws-stack account-form" style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 10 }}>
+      <p className="ws-error">This deletes the account, shop, products and orders. It cannot be undone.</p>
+      <label>Password
+        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" />
+      </label>
+      <div className="ws-actions wrap">
+        <button className="ws-button ghost" type="button" onClick={() => { setOpen(false); setPassword(""); setError(""); }} disabled={busy}>
+          Cancel
+        </button>
+        <button className="ws-button ghost danger" type="button" disabled={busy || !password} onClick={() => void remove()}>
+          {busy ? <Loader2 className="spin" size={14} /> : <Trash2 size={14} />} Delete forever
+        </button>
+      </div>
+      {error && <p className="ws-error">{error}</p>}
+    </div>
+  );
+}
+
 
 function AuthForm({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -228,3 +282,4 @@ function AuthForm({ onDone }: { onDone: () => void }) {
     </form>
   );
 }
+
