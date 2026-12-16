@@ -15,6 +15,8 @@ export const PHOTO = {
   sneakers: "https://images.pexels.com/photos/6748242/pexels-photo-6748242.jpeg?auto=compress&cs=tinysrgb&w=900",
   denim: "https://images.unsplash.com/photo-1551537482-f2075a1d41f2?auto=format&fit=crop&w=900&q=75",
   phone: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=900&q=75",
+  headphones: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=75",
+  watch: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=75",
   avatar1: "https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg?auto=compress&cs=tinysrgb&w=200",
   avatar2: "https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=200",
   avatar3: "https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=200",
@@ -147,26 +149,28 @@ export const DEMO_REELS: DemoReel[] = [
   },
 ];
 
+export type Story = {
+  id: "trending" | "fashion" | "tech" | "deals";
+  label: string;
+  /** A real product photo shown on the category circle. */
+  image: string;
+};
+
+export const STORIES: Story[] = [
+  { id: "trending", label: "Trending", image: PHOTO.sneakers },
+  { id: "fashion", label: "Fashion", image: PHOTO.denim },
+  { id: "tech", label: "Tech", image: PHOTO.phone },
+  { id: "deals", label: "Deals", image: PHOTO.headphones },
+];
+
 /** Every demo photo, so the browser can start loading them when the site opens. */
 export const DEMO_PHOTOS: string[] = [
   ...new Set([
     ...DEMO_POSTS.flatMap((post) => [post.art.url, post.avatar]),
     ...DEMO_REELS.flatMap((reel) => [reel.art.url, reel.avatar]),
+    ...STORIES.map((story) => story.image),
+    PHOTO.watch,
   ]),
-];
-
-export type Story = {
-  id: "trending" | "fashion" | "tech" | "deals";
-  label: string;
-  /** A real profile photo shown on the category circle. */
-  image: string;
-};
-
-export const STORIES: Story[] = [
-  { id: "trending", label: "Trending", image: PHOTO.avatar1 },
-  { id: "fashion", label: "Fashion", image: PHOTO.avatar2 },
-  { id: "tech", label: "Tech", image: PHOTO.avatar3 },
-  { id: "deals", label: "Deals", image: PHOTO.avatar1 },
 ];
 
 /** "2h ago" for a date, or "" when the date is missing. */

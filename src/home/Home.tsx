@@ -164,7 +164,7 @@ export function Home() {
           <span className="story-label">Create<br />Post</span>
         </button>
         <button className="story" type="button" onClick={() => setSheetOpen(true)}>
-          <span className="story-ring"><span><img src={PHOTO.avatar3} alt="Your story" loading="lazy" decoding="async" /></span></span>
+          <span className="story-ring"><span><img src={PHOTO.watch} alt="Your story" loading="lazy" decoding="async" /></span></span>
           <span className="story-label">Your<br />Story</span>
         </button>
         {STORIES.map((story) => {
