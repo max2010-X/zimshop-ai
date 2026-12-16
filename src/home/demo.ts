@@ -11,7 +11,7 @@ export type DemoComment = { author: string; body: string };
 /** `url` is a stock photo on Pexels or Unsplash. `emoji` is only a fallback. */
 export type DemoArt = { url: string; emoji: string };
 
-const PHOTO = {
+export const PHOTO = {
   sneakers: "https://images.pexels.com/photos/6748242/pexels-photo-6748242.jpeg?auto=compress&cs=tinysrgb&w=900",
   denim: "https://images.unsplash.com/photo-1551537482-f2075a1d41f2?auto=format&fit=crop&w=900&q=75",
   phone: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=900&q=75",
@@ -158,13 +158,15 @@ export const DEMO_PHOTOS: string[] = [
 export type Story = {
   id: "trending" | "fashion" | "tech" | "deals";
   label: string;
+  /** A real profile photo shown on the category circle. */
+  image: string;
 };
 
 export const STORIES: Story[] = [
-  { id: "trending", label: "Trending" },
-  { id: "fashion", label: "Fashion" },
-  { id: "tech", label: "Tech" },
-  { id: "deals", label: "Deals" },
+  { id: "trending", label: "Trending", image: PHOTO.avatar1 },
+  { id: "fashion", label: "Fashion", image: PHOTO.avatar2 },
+  { id: "tech", label: "Tech", image: PHOTO.avatar3 },
+  { id: "deals", label: "Deals", image: PHOTO.avatar1 },
 ];
 
 /** "2h ago" for a date, or "" when the date is missing. */

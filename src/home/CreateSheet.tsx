@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ImagePlus, Loader2, Send, X } from "lucide-react";
-import { Music, Video as VideoIcon } from "lucide-react";
-import { absolute, createPost, loadProducts, money, uploadAudio, uploadPhoto, uploadVideo, type FeedPost, type WsProduct } from "../workspace/api";
+import { ImagePlus, Loader2, Send, Video as VideoIcon, X } from "lucide-react";
+import { absolute, createPost, loadProducts, money, uploadPhoto, uploadVideo, type FeedPost, type WsProduct } from "../workspace/api";
 
 /** A small card in the middle of the screen. It posts to the public feed. */
 export function CreateSheet({ onClose, onPosted }: { onClose: () => void; onPosted: (post: FeedPost) => void }) {
@@ -14,10 +13,7 @@ export function CreateSheet({ onClose, onPosted }: { onClose: () => void; onPost
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const audioRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLInputElement | null>(null);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [audioName, setAudioName] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [busyFile, setBusyFile] = useState(false);
 
@@ -40,15 +36,15 @@ export function CreateSheet({ onClose, onPosted }: { onClose: () => void; onPost
 
   async function submit() {
     if (busy) return;
-    if (!body.trim() && !media && !videoUrl.trim() && !audioUrl) {
-      setError("Write something, add a photo, a video or a sound.");
+    if (!body.trim() && !media && !videoUrl.trim()) {
+      setError("Write something, add a photo or a video.");
       return;
     }
     setBusy(true);
     setError("");
     try {
       const post = await createPost({ body: body.trim(), media_url: media, link_url: videoUrl.trim() || null,
-        audio_url: audioUrl, audio_title: audioName, product_id: productId || null });
+        product_id: productId || null });
       onPosted(post);
       onClose();
     } catch (problem) {
@@ -75,12 +71,6 @@ export function CreateSheet({ onClose, onPosted }: { onClose: () => void; onPost
               <button type="button" aria-label="Remove photo" onClick={() => setMedia(null)}>✕</button>
             </div>
           )}
-          {audioUrl && (
-            <div className="composer-photo">
-              <span className="ws-meta">Sound: {audioName || "Added"}</span>
-              <button type="button" aria-label="Remove sound" onClick={() => { setAudioUrl(null); setAudioName(""); }}>✕</button>
-            </div>
-          )}
           {products.length > 0 && (
             <label>Attach a product
               <select value={productId} onChange={(event) => setProductId(event.target.value)}>
@@ -93,13 +83,6 @@ export function CreateSheet({ onClose, onPosted }: { onClose: () => void; onPost
           )}
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden
             onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
-          <input ref={audioRef} type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav" hidden
-            onChange={(event) => { const file = event.target.files?.[0]; if (file) void (async () => {
-              setBusyFile(true); setError("");
-              try { setAudioUrl(await uploadAudio(file)); setAudioName(file.name.replace(/\.[^.]+$/, "")); }
-              catch (problem) { setError(problem instanceof Error ? problem.message : "The sound did not upload."); }
-              finally { setBusyFile(false); if (audioRef.current) audioRef.current.value = ""; }
-            })(); }} />
           <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden
             onChange={(event) => { const file = event.target.files?.[0]; if (file) void (async () => {
               setBusyFile(true); setError("");
@@ -118,10 +101,6 @@ export function CreateSheet({ onClose, onPosted }: { onClose: () => void; onPost
             <button className="ws-button ghost small" type="button" disabled={busyFile}
               onClick={() => videoRef.current?.click()}>
               {busyFile ? <Loader2 className="spin" size={14} /> : <VideoIcon size={14} />} Video (9:16)
-            </button>
-            <button className="ws-button ghost small" type="button" disabled={busyFile}
-              onClick={() => audioRef.current?.click()}>
-              {busyFile ? <Loader2 className="spin" size={14} /> : <Music size={14} />} Music / sound
             </button>
             <button className="ws-button small" type="button" disabled={busy || uploading}
               onClick={() => void submit()}>

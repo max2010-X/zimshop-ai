@@ -55,13 +55,6 @@ export function RealCard({ post, following, saved, onFollow, onLike, onComment, 
 
       {post.body && <p className="post-body"><b>{shop}</b> {post.body}</p>}
 
-      {post.audio_url && (
-        <div className="post-audio">
-          <span className="post-audio-title">{post.audio_title || "Sound"}</span>
-          <audio src={absolute(post.audio_url)} controls preload="metadata" />
-        </div>
-      )}
-
       {post.media_url && (
         <div className="post-media">
           <img src={absolute(post.media_url)} alt="" loading="lazy" />

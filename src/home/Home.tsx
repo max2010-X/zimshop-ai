@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bell, Flame, Laptop, Loader2, MessageCircle, Plus, Search, Shirt, SlidersHorizontal, Sparkles, Tag } from "lucide-react";
+import { Bell, Loader2, MessageCircle, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { BottomNav } from "./BottomNav";
 import { CreateSheet } from "./CreateSheet";
 import { DemoCard } from "./DemoCard";
 import { RealCard } from "./RealCard";
-import { DEMO_POSTS, STORIES, type DemoPost } from "./demo";
+import { DEMO_POSTS, PHOTO, STORIES, type DemoPost } from "./demo";
 import { askQuestion } from "./ask";
 import { commentPost, likePost, loadFeed, type FeedPost } from "../workspace/api";
 import "./home.css";
@@ -26,8 +26,6 @@ function writeSet(key: string, value: Set<string>) {
     localStorage.setItem(key, JSON.stringify([...value]));
   } catch { /* storage can be blocked */ }
 }
-
-const STORY_ICON = { trending: Flame, fashion: Shirt, tech: Laptop, deals: Tag } as const;
 
 export function Home() {
   const [posts, setPosts] = useState<FeedPost[]>([]);
@@ -166,16 +164,15 @@ export function Home() {
           <span className="story-label">Create<br />Post</span>
         </button>
         <button className="story" type="button" onClick={() => setSheetOpen(true)}>
-          <span className="story-ring"><span><Sparkles size={22} /></span></span>
+          <span className="story-ring"><span><img src={PHOTO.avatar3} alt="Your story" loading="lazy" decoding="async" /></span></span>
           <span className="story-label">Your<br />Story</span>
         </button>
         {STORIES.map((story) => {
-          const Icon = STORY_ICON[story.id];
           return (
             <button key={story.id} type="button"
               className={`story ${filter === story.id ? "active" : ""}`}
               onClick={() => setFilter((current) => (current === story.id ? "all" : story.id))}>
-              <span className="story-ring"><span><Icon size={22} /></span></span>
+              <span className="story-ring"><span><img src={story.image} alt={story.label} loading="lazy" decoding="async" /></span></span>
               <span className="story-label">{story.label}</span>
             </button>
           );
