@@ -251,7 +251,7 @@ function PostCard({ post, onChanged, onDeleted }: {
       </header>
 
       {post.body && <p className="feed-body">{post.body}</p>}
-      {post.media_url && <img className="feed-photo" src={absolute(post.media_url)} alt="" loading="lazy" />}
+      {post.media_url && <img className="feed-photo" src={absolute(post.media_url)} alt={post.body ? post.body.slice(0, 90) : "Post photo"} loading="lazy" />}
       {post.link_url && (
         <a className="feed-video" href={post.link_url} target="_blank" rel="noopener noreferrer">
           <Video size={15} /> Watch the video
@@ -260,7 +260,7 @@ function PostCard({ post, onChanged, onDeleted }: {
       {post.product && (
         <a className="feed-product" href={`#/products`}>
           <span className="feed-product-photo">
-            {post.product.photo ? <img src={absolute(post.product.photo)} alt="" /> : "🛍️"}
+            {post.product.photo ? <img src={absolute(post.product.photo)} alt="Product photo" /> : "🛍️"}
           </span>
           <span>
             <b>{post.product.name}</b>
@@ -355,7 +355,7 @@ function SnapFind() {
           {matches.map((match) => (
             <article key={match.id} className="ws-product">
               <div className="ws-product-photo">
-                {match.photo ? <img src={absolute(match.photo)} alt="" loading="lazy" /> : <span aria-hidden="true">🛍️</span>}
+                {match.photo ? <img src={absolute(match.photo)} alt={`${match.name} product photo`} loading="lazy" /> : <span aria-hidden="true">🛍️</span>}
               </div>
               <div className="ws-product-info">
                 <div className="ws-product-top">
