@@ -99,13 +99,13 @@ export function Store() {
                 <button key={item.id} type="button" className="store-card" onClick={() => setPicked({ kind: "real", item })}>
                   <div className="store-art real">
                     {item.photo
-                      ? <img src={absolute(item.photo)} alt="" loading="lazy" />
+                      ? <img src={absolute(item.photo)} alt={`${item.name} product photo`} loading="lazy" />
                       : <span aria-hidden="true">🛍️</span>}
                   </div>
                   <div className="store-info">
                     <p className="store-name">{item.name}</p>
                     <p className="store-shop">
-                      {item.shop_avatar && <img className="store-shop-img" src={absolute(item.shop_avatar)} alt="" loading="lazy" />}
+                      {item.shop_avatar && <img className="store-shop-img" src={absolute(item.shop_avatar)} alt={`${item.shop_name} logo`} loading="lazy" />}
                       <span>{item.shop_name}{item.verified && <BadgeCheck className="tick" size={13} />}</span>
                     </p>
                     <p className="store-retail">{money(item.price)}</p>

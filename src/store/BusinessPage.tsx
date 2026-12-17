@@ -44,7 +44,7 @@ export function BusinessPage({ id, productId }: { id: string; productId?: string
         <main className="biz-body">
           <section className="biz-card">
             <div className="biz-photo-circle">
-              {data.avatar_url ? <img src={absolute(data.avatar_url)} alt="" /> : <span>{data.shop_name.slice(0, 1).toUpperCase()}</span>}
+              {data.avatar_url ? <img src={absolute(data.avatar_url)} alt={`${data.shop_name} logo`} /> : <span>{data.shop_name.slice(0, 1).toUpperCase()}</span>}
             </div>
             <div className="biz-details">
               <h1>{data.shop_name}{data.verified && <BadgeCheck className="tick" size={18} />}</h1>
@@ -74,7 +74,7 @@ export function BusinessPage({ id, productId }: { id: string; productId?: string
                     className={`store-card biz-product ${productId === product.id ? "focus" : ""}`}>
                     <div className="store-art real">
                       {product.photo
-                        ? <img src={absolute(product.photo)} alt="" loading="lazy" />
+                        ? <img src={absolute(product.photo)} alt={`${product.name} product photo`} loading="lazy" />
                         : <span aria-hidden="true">🛍️</span>}
                     </div>
                     <div className="store-info">
