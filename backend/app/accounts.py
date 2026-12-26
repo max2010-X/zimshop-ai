@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from .database import get_session
 from .models import (
     AccountSession, Booking, Conversation, FeedDecision, Follow, Listing, Message, OwnerProfile,
-    Payment, Review, ShopAccount, Verification, WishlistItem,
+    Payment, RentalInterest, Review, ShopAccount, Verification, WishlistItem,
 )
 
 router = APIRouter(prefix="/api", tags=["accounts"])
@@ -57,6 +57,7 @@ class ProfilePayload(BaseModel):
     suburb: str = Field(default="", max_length=80)
     whatsapp: str = Field(default="", max_length=40)
     bio: str | None = Field(default=None, max_length=400)
+    interests: list[str] | None = Field(default=None, max_length=12)
 
 
 class DeletePayload(BaseModel):
@@ -172,6 +173,24 @@ def profile_row(session: Session, key: str) -> OwnerProfile:
     return row
 
 
+def clean_interests(values: list[str] | None) -> list[str]:
+    """Keep short, unique interest tags. Empty tags are dropped."""
+    tags: list[str] = []
+    seen: set[str] = set()
+    for value in values or []:
+        tag = re.sub(r"\s+", " ", str(value or "")).strip()[:40]
+        key = tag.casefold()
+        if tag and key not in seen:
+            seen.add(key)
+            tags.append(tag)
+    return tags[:12]
+
+
+def interests_for(session: Session, key: str) -> list[str]:
+    rows = session.scalars(select(RentalInterest).where(RentalInterest.owner_key == key).order_by(RentalInterest.created_at.asc())).all()
+    return [row.tag for row in rows]
+
+
 def profile_dict(session: Session, account: ShopAccount) -> dict[str, Any]:
     row = session.get(OwnerProfile, account_key(account))
     return {
@@ -180,6 +199,7 @@ def profile_dict(session: Session, account: ShopAccount) -> dict[str, Any]:
         "suburb": row.suburb if row else "",
         "whatsapp": row.whatsapp if row else "",
         "bio": account.bio or (row.bio if row else "") or "",
+        "interests": interests_for(session, account_key(account)),
     }
 
 
@@ -334,6 +354,8 @@ def delete_account(payload: DeletePayload, request: Request, session: Session = 
         row = session.get(model, key)
         if row is not None:
             session.delete(row)
+    for row in session.scalars(select(RentalInterest).where(RentalInterest.owner_key == key)):
+        session.delete(row)
     for row in session.scalars(select(AccountSession).where(AccountSession.account_id == account.id)):
         session.delete(row)
     session.delete(account)
@@ -364,6 +386,14 @@ def put_profile(payload: ProfilePayload, request: Request, session: Session = De
     if payload.bio is not None:
         account.bio = payload.bio.strip()[:400]
         row.bio = account.bio
+    if payload.interests is not None:
+        tags = clean_interests(payload.interests)
+        key = account_key(account)
+        for existing in list(session.scalars(select(RentalInterest).where(RentalInterest.owner_key == key))):
+            session.delete(existing)
+        session.flush()
+        for tag in tags:
+            session.add(RentalInterest(owner_key=key, tag=tag))
     session.commit()
     return {"account": account_dict(account, session)}
 
