@@ -7,12 +7,19 @@ import type { Listing, Meta, Owner } from "../types";
 
 type Verification = { status: string; full_name: string; id_last4: string; note: string } | null;
 
+const INTERESTS = [
+  "Wedding guest", "Party and night out", "Workwear", "Church", "Graduation", "Traditional wear",
+  "Streetwear", "Sneakers", "Bags and purses", "Vintage", "Designer labels", "Modest fashion",
+  "Plus size", "Photoshoots", "Budget finds", "Luxury",
+];
+
 export function Profile() {
   const { account, loading, openAuth, refresh, signOut } = useAuth();
   const [meta, setMeta] = useState<Meta | null>(null);
   const [name, setName] = useState("");
   const [kind, setKind] = useState("individual");
   const [bio, setBio] = useState("");
+  const [interests, setInterests] = useState<string[]>([]);
   const [avatarUrl, setAvatarUrl] = useState("");
   const [city, setCity] = useState("");
   const [suburb, setSuburb] = useState("");
@@ -40,6 +47,7 @@ export function Profile() {
     setName(account.name);
     setKind(account.profile?.kind || account.account_type);
     setBio(account.bio || "");
+    setInterests(account.profile?.interests || []);
     setAvatarUrl(account.avatar_url || "");
     setCity(account.profile?.city || "");
     setSuburb(account.profile?.suburb || "");
@@ -76,7 +84,7 @@ export function Profile() {
     setMessage("");
     try {
       await api("/api/auth/me", { method: "PATCH", body: { name: name.trim(), account_type: kind, bio, avatar_url: avatarUrl } });
-      await api("/api/profile", { method: "PUT", body: { kind, city, suburb, whatsapp, bio } });
+      await api("/api/profile", { method: "PUT", body: { kind, city, suburb, whatsapp, bio, interests } });
       await refresh();
       setMessage("Profile saved.");
     } catch (err) {
@@ -84,6 +92,12 @@ export function Profile() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function toggleInterest(tag: string) {
+    setInterests((current) => (
+      current.includes(tag) ? current.filter((item) => item !== tag) : current.length >= 12 ? current : [...current, tag]
+    ));
   }
 
   async function uploadAvatar(file: File) {
@@ -201,6 +215,15 @@ export function Profile() {
               <span className="label">Short bio</span>
               <textarea className="textarea" value={bio} onChange={(event) => setBio(event.target.value)} rows={3} maxLength={400} placeholder="Tell renters about your wardrobe or boutique." />
             </label>
+            <div className="field">
+              <span className="label">Your interests ({interests.length}/12)</span>
+              <div className="chips">
+                {INTERESTS.map((tag) => (
+                  <button type="button" key={tag} className={interests.includes(tag) ? "chip active" : "chip"} onClick={() => toggleInterest(tag)}>{tag}</button>
+                ))}
+              </div>
+              <span className="tiny muted">Pick what you like to wear or rent. The system uses these and your town to match you with people who share your taste.</span>
+            </div>
             {error && <p className="error">{error}</p>}
             {message && <p className="success-text">{message}</p>}
             <button className="btn btn-dark" disabled={saving}>{saving ? "Saving..." : "Save profile"}</button>
