@@ -1,26 +1,26 @@
 # ZimShop AI
 
-> ZimShop AI is a social shop for Zimbabwe. People ask for a product in plain words, get real prices from real local shops, and order on WhatsApp. Small businesses list products and run their shop from one place.
+> ZimShop AI is a clothing rental marketplace for Zimbabwe in the style of By Rotation. Rent dresses, suits, traditional wear, shoes, bags and accessories from boutiques and people near you. Or lend your own wardrobe and earn in USD.
 
 ## Main pages
 
-- [ZimShop AI home](https://zimshopai.co.zw/): Chat with the shop assistant, browse posts and reels, and find products in Zimbabwe.
-- [Store](https://zimshopai.co.zw/#/store): All live products from real Zimbabwean shops, ordered in-stock first.
-- [Reels](https://zimshopai.co.zw/#/reels): Short product videos from sellers and creators.
-- [About ZimShop AI](https://zimshopai.co.zw/about/): What ZimShop AI does, who it is for, and how it works.
+- [ZimShop AI home](https://zimshopai.co.zw/): Rent the look. Return the love. Browse trending outfits and rentals near you.
+- [Discover](https://zimshopai.co.zw/#/discover): Swipe outfits. Save the ones you love to your rotation.
+- [Browse](https://zimshopai.co.zw/#/browse): All live rentals with filters for category, size, colour, town and price per day.
+- [AI search](https://zimshopai.co.zw/#/search): Describe what you need in plain words and get real listings.
+- [AI helper](https://zimshopai.co.zw/#/ai): Rental rules, outfit ideas and real items.
+- [Studio](https://zimshopai.co.zw/#/studio): Lend clothes. List an item in under two minutes.
+- [About ZimShop AI](https://zimshopai.co.zw/about/): What ZimShop AI does.
 - [Contact](https://zimshopai.co.zw/contact/): Support, complaints and privacy requests. Phone 0782029738.
-- [Terms and Conditions](https://zimshopai.co.zw/terms/): Rules for buyers, sellers and use of the platform.
+- [Terms and Conditions](https://zimshopai.co.zw/terms/): Rules for renters, owners and use of the platform.
 - [Privacy Policy](https://zimshopai.co.zw/privacy/): How ZimShop AI handles personal information.
 
 ## Key facts
 
 - Country: Zimbabwe
+- Currency: USD
 - Contact: 0782029738 (+263782029738)
-- Cost: Free for buyers and sellers.
-- Ordering: An enquiry opens a WhatsApp message to the seller. An enquiry is not a sale. The buyer pays the seller directly.
-- Account types: Business accounts list products. Creator accounts post reels and videos.
-- Account deletion: Signed-in users can delete their account in Account settings. Deletion removes their shop, products, posts, comments, likes, saved items, reviews and orders.
-
-## Sitemap
-
-- https://zimshopai.co.zw/sitemap.xml
+- Cost: Free to join. Renters pay the price per day and a refundable security deposit after the owner approves a request.
+- Minimum rental: 3 days.
+- Payment: EcoCash, OneMoney, InnBucks or bank transfer. A person checks the payment before the booking is marked paid.
+- Identity: Renters verify with a government ID and a selfie.

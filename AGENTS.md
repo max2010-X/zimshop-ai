@@ -1,23 +1,16 @@
 # Maintenance rules
 
-- The website is one page. The home feed opens first at `#/`, the chat is at `#/chat`, and the other screens are hash routes (`#/reels`, `#/shop`, `#/products`, `#/orders`, `#/feed`, `#/profile`). Do not add more pages to the frontend.
-- The bottom navigation is Home, Reels, AI in the middle, Store and Profile. Home stays first and the home feed stays the first screen. The AI button opens the chat.
-- There is no online checkout, no payment gateway and no delivery partner. Do not add one back.
-- All ordering goes through WhatsApp. A buyer opens WhatsApp from a product card or from `/product/{id}`, and that click is an enquiry, never a sale.
-- Product cards are built in `backend/app/shop_common.py` (`make_card`). Prices, stock and merchant phones come from the database only.
-- The order message and the `wa.me` link are built on the server: `enquiry_message` and `whatsapp_link` in `backend/app/workspaces.py`. Do not rebuild them in the browser.
-- Data belongs to the account when someone is signed in and to the browser otherwise. Call `owner_key(request, session)` from `backend/app/accounts.py`; never trust the raw `X-ZimShop-Client` header to name the owner.
-- A review comes from one completed order, once. `backend/app/trust.py` builds the TrustScore. Never invent stars.
-- Order status moves are whitelisted in `MERCHANT_MOVES` and `BUYER_MOVES`. Only the merchant can confirm, prepare, mark ready or complete. Never confirm an order because WhatsApp was opened.
-- The assistant system prompt lives in `backend/app/ai_providers.py`. Change the tone and honesty rules there, not in the frontend.
-- Chat requests go to `POST /api/v1/chat` and stream Server-Sent Events. Keep the `delta`, `done` and `error` event names in step with `src/App.tsx`.
-- Define SQLAlchemy mapped tables only in `backend/app/models.py`; route modules import them to avoid duplicate metadata registration.
-- Register feature routers explicitly in `backend/app/main.py`; importing a model must not attach routes or create import cycles.
-- The feed, SnapFind, TrendGraph and verification live in `backend/app/social.py`. Reels live in `backend/app/reels.py` and reuse the feed tables (`kind="reel"`), so no new table is needed. Feed, reel and moderation data belong to `owner_key`.
-- A reel is a cover photo plus an optional MP4 link. Reels play in the vertical screen from `src/home/Reels.tsx`; a reel with no video link shows the cover photo. Do not claim a reel is a real video when it is a still photo.
-- Demo posts and demo reels live in `src/home/demo.ts`, and demo store items in `src/store/demoProducts.ts`. Their photos are free stock photos loaded from Pexels or Unsplash URLs, not real shop photos. They carry a Demo mark. Never present a demo shop, price or like count as real data.
-- Visitors who are not signed in see the `WatchLearn` card with the tutorial video made from the real site screens. The video and poster are durable uploads on the server under `/uploads/videos/` and `/uploads/avatars/`. Keep the card and the download link working.
-- SnapFind matches by a colour and shape signature only. Never say two products are the same item; say that they look alike.
-- A verified badge needs six written checks and a moderator with `ADMIN_KEY`, or the checks alone when `ADMIN_KEY` is not set. Never show the badge without a `ShopVerification` row.
-- Uploaded photos are written under `UPLOAD_DIR` from `backend/app/media.py` and served at `/uploads`.
-- Chat history is stored in the browser only. Do not send it to a server other than the chat endpoint.
+- ZimShop AI is a clothing rental marketplace for Zimbabwe in the style of By Rotation. The name stays ZimShop AI.
+- The website is one page. Hash routes: `#/` Home, `#/discover` swipe deck, `#/browse` filters, `#/listing/{id}`, `#/search` AI search, `#/ai` assistant, `#/inbox` chats, `#/bookings` rentals, `#/studio` lender dashboard, `#/profile`, `#/owner/{key}`, `#/admin` staff checks.
+- The bottom navigation on phones is Home, Discover, AI in the middle, Inbox and Profile.
+- Never fake a payment, a booking status, stock, a price or a review. A payment is submitted by the renter and verified by staff with `ADMIN_KEY`. Only verified payments move a booking to `paid` (`_sync_paid` in `backend/app/bookings.py`).
+- Booking totals, days, deposit and availability are calculated on the server in `backend/app/bookings.py`. The minimum rental is 3 days. Double bookings are blocked for statuses in `ACTIVE_BOOKING_STATUSES`.
+- Listing photos are limited to 4 and uploaded through `/api/uploads/photo`. Photos live in `media_blobs` and are served at `/uploads`.
+- Accounts live in `shop_accounts`; public lender details live in `rental_owner_profiles`. Account kinds are `individual`, `boutique` and `retailer`. One account can rent and lend.
+- The assistant system prompt lives in `backend/app/ai_providers.py`. The assistant must never confirm payments, change bookings, invent stock or claim an action happened. Real listings are added to its context in `backend/app/assistant.py`.
+- Chat requests go to `POST /api/v1/chat` and stream Server-Sent Events. Keep the `delta`, `listings`, `done` and `error` event names in step with `src/pages/Assistant.tsx`.
+- Define SQLAlchemy tables only in `models_accounts.py` and `models_rental.py`; `models.py` imports them. Register routers explicitly in `backend/app/main.py`.
+- Admin routes need the `X-Admin-Key` header that matches `ADMIN_KEY`. Without `ADMIN_KEY`, admin routes answer 503.
+- Never expose raw ID numbers. `Verification` stores only the last 4 characters of the ID number, plus the uploaded photos.
+- The frontend calls the API through `src/api.ts` (`api()` adds the bearer token). Uploaded URLs render through `photoUrl()`.
+- Demo seed content is not committed. Real listings come from the database only.

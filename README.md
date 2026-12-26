@@ -1,57 +1,51 @@
 # ZimShop AI
 
-ZimShop AI is a social shop for buyers and sellers in Zimbabwe. The website opens on a home feed: a search box, story circles, and posts from shops. The bottom navigation is Home, Reels, AI, Store and Profile; the AI button opens the ChatGPT-style assistant with its conversation sidebar.
+ZimShop AI is a clothing rental marketplace for Zimbabwe, built in the style of By Rotation. Rent dresses, suits, traditional wear, shoes, bags and accessories from boutiques and people near you. Or lend your own wardrobe and earn in USD.
 
 The frontend is React and TypeScript (Vite). The API is FastAPI with PostgreSQL.
 
 ## What the app does
 
-- **Home** — `#/` is the first screen. A search box, story circles for Trending, Fashion, Tech and Deals, and a feed of posts with photos, prices, likes, comments and a product row. Demo posts are marked Demo; real posts come from `/api/feed`.
-- **Reels** — `#/reels` is the vertical video screen. A reel has a cover photo, a caption, a product and an optional MP4 link. Swipe up for the next reel. Demo reels are marked Demo.
-- **Chat** — `#/chat` is the assistant. Answers stream from a real AI model. Chats are saved in the browser only.
-- **Profile** — `#/profile` shows the account, the shop badges and shortcuts to My Shop, My Products, My Orders, Feed, Reels and the chat.
-- **Search** — buyer words find live products from real shops, plus chat listings. Cards show the real name, price, town and stock. AI never supplies a product, price or stock level.
-- **WhatsApp ordering** — every product card and product page has an **Order on WhatsApp** button. The link opens the correct merchant's WhatsApp with a filled-in message: product name, product ID, price, quantity, variant and product link. ZimShop AI never takes payment; the merchant and the buyer agree payment and delivery in WhatsApp.
-- **Product page** — `/product/{id}` shows one live listing with the same WhatsApp order form.
-- **My Shop** — shop details, sales, captions, advertising and a short advisor.
-- **My Products** — add, edit, duplicate, boost and delete products, with photos and stock.
-- **My Orders** — the enquiry trail from both sides. A buyer opening WhatsApp is an **enquiry**, not a sale. Statuses: enquiry sent, waiting for seller, confirmed, preparing, ready, completed, cancelled. Only the merchant confirms, prepares and completes. The buyer can cancel early and mark an order as received when it is ready.
-- **Feed** — `#/feed` is the social feed. A seller posts a photo, a video link or words, with an optional product attached. Anyone can like and comment. A verified shop shows a badge.
-- **SnapFind** — a tab on the feed. Upload a photo and ZimShop lists live products with a similar colour and shape. It says "looks like", never "same item".
-- **TrendGraph** — a tab on the feed. Enquiries per day for 7 days, the categories buyers look at, the towns with the most listings, and the top products. All numbers come from the database.
-- **Verification** — a seller asks for a badge in My Shop. Six written checks run on the real shop row. With `ADMIN_KEY` set, a moderator approves or rejects in the Moderation tab. Without it, passing the checks verifies the shop.
-- **Legal pages** — `/terms/`, `/privacy/` and `/contact/` stay public.
+- **Home** — `#/` opens on a warm, photo-first page: hero, search, categories, Trending now, Rentals near me, how renting works, and a lender banner.
+- **Discover** — `#/discover` is the "Your Rotation" swipe deck. Swipe right (or tap the heart) to save an item to your wishlist, swipe left to pass. Liked swipes teach the feed what to show next. Keyboard arrows work too.
+- **Browse** — `#/browse` lists real live items with filters for category, size, colour, town, max price per day and sort order.
+- **Listing page** — `#/listing/{id}` shows up to four photos, price per day, refundable deposit, item details, owner card (follow, message, rating), reviews, WhatsApp share, and the booking box. Dates are chosen here. The server calculates days, rent, deposit and total. The minimum rental is 3 days.
+- **AI search** — `#/search` turns a sentence like "red dress under $15 a day in Avondale this weekend" into real filters (category, colour, area, price, size, availability) and shows real listings only.
+- **AI helper** — `#/ai` is the ZimShop AI assistant. It knows the rental rules (3-day minimum, owner approval first, payments checked by a person, refundable deposit, returns, ID verification). Real matching listings are added to its context. Without an AI key it answers with the rental rules and real search results.
+- **Bookings** — `#/bookings` shows the full journey for renters and owners: request → owner approves or declines → renter pays rent and deposit → a person verifies the payment → handed over or dispatched → renter confirms receipt → renter requests return → owner confirms return → deposit refund can be processed. Disputes can be opened on paid or active bookings. Both sides review each other after completion.
+- **Studio** — `#/studio` is the lender dashboard: real stats, list an item in under two minutes with up to four photos, "Write with AI" description helper, edit, hide, delete, answer requests, and see verified earnings and held deposits.
+- **Inbox** — `#/inbox` is in-app chat between renter and owner, linked to a listing or a booking, with photo sharing.
+- **Profile** — `#/profile` holds account details, lender profile (individual, boutique or retailer), identity check (government ID photo + selfie), saved wishlist, followed owners and sign out.
+- **Owner page** — `#/owner/{key}` shows an owner's public profile, live listings and reviews.
+- **Admin** — `#/admin` needs the `ADMIN_KEY` set on the server. Staff verify or reject payments, refund deposits after a confirmed return, approve or reject ID checks, and close disputes.
 
-There is no online checkout, no payment gateway and no delivery partner in this project.
+## Payments and honesty
+
+There is no fake payment confirmation anywhere. A renter pays the rent and the refundable deposit by EcoCash, OneMoney, InnBucks or bank transfer, then submits the payment reference in Bookings. The booking stays "approved" until a staff member checks the money and verifies the payment in Admin. The booking moves to "paid" only then. Earnings count only verified rental payments.
+
+The payment number shown in the app comes from the server environment: `ECOCASH_NUMBER` and `PAYMENT_ACCOUNT_NAME`. If they are empty, the app says the number is not set yet and still lets the renter submit a reference.
+
+A real EcoCash checkout API is not connected yet. That stays a next step; the app never pretends otherwise.
 
 ## Run locally
 
-1. Copy `.env.example` to `.env` at the repository root and set a URL-safe `POSTGRES_PASSWORD` and `APP_ENV=development`.
-2. Add one AI key to the API environment. Supported: `OPENAI_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, or `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`. Without a key the chat answers with setup instructions instead of pretending to be an AI. Shop search and WhatsApp ordering still work.
-3. Start Docker Desktop and run `docker compose up --build`.
-4. In another terminal run `npm install` and `npm run dev`.
-5. Open `http://localhost:4176`. The dev server proxies API calls to `http://localhost:8000`.
+1. Copy `.env.example` to `.env` at the repository root and set `APP_ENV=development` and, if you want to check payments, `ADMIN_KEY`.
+2. Add one AI key to the backend environment. Supported: `OPENAI_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, or `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID`. Without a key the assistant answers with the rental rules and real search results.
+3. Start the API: `uvicorn backend.app.main:app --reload --port 8000` (or run `docker compose up --build`).
+4. Run `npm install` and `npm run dev`.
+5. Open `http://localhost:4176`. The dev server proxies `/api`, `/uploads` and `/health` to `http://localhost:8000`.
 
-## Chat API
+## API summary
 
-`POST /api/v1/chat` takes `{ "messages": [{ "role": "user"|"assistant", "content": "..." }] }` and answers with Server-Sent Events (`delta`, `products`, `done`, `error`). `GET /api/v1/chat/status` reports whether an AI provider is configured.
-
-## Orders API
-
-- `POST /api/orders` starts an enquiry for a `product_id`. The server reads the real name, price and shop phone, writes the enquiry and returns `whatsapp_link`.
-- `GET /api/orders?role=seller|buyer` lists enquiries with their history.
-- `PATCH /api/orders/{id}/status` moves one step, with a note. The server rejects a move the sender is not allowed to make.
-
-## Social API
-
-- `GET /api/feed` lists the feed. `POST /api/feed` adds a post with words, a photo or a video link. `POST /api/feed/{id}/like` and `POST /api/feed/{id}/comments` react to a post.
-- `GET /api/reels` lists reels. `POST /api/reels` adds a reel with a caption, a cover photo, an optional MP4 link and an optional product. `POST /api/reels/{id}/like` likes it and `DELETE /api/reels/{id}` removes your own reel.
-- `POST /api/snapfind` takes an uploaded photo and returns live products that look alike.
-- `GET /api/trends` returns the TrendGraph numbers.
-- `GET /api/verification` and `POST /api/verification` show and request the badge. `GET /api/admin/verifications` and `POST /api/admin/verifications/{owner_key}` need the `X-Admin-Key` header that matches `ADMIN_KEY`.
-
-A browser identifies itself with the `X-ZimShop-Client` header, a random id kept in localStorage. A signed-in account uses a bearer token instead.
+- **Accounts** — `POST /api/auth/register`, `POST /api/auth/login`, `GET/PATCH /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/delete`, `GET/PUT /api/profile`, `GET /api/owners/{key}`.
+- **Uploads** — `POST /api/uploads/photo|avatar|id-document|selfie`. JPEG, PNG or WebP up to 5 MB. Files are kept in the database (`media_blobs`) and served at `/uploads/...`.
+- **Listings** — `GET /api/meta`, `GET /api/listings` (filters: `q`, `category`, `size`, `colour`, `city`, `suburb`, `min_price`, `max_price`, `available_from`, `available_to`, `sort`, `owner`), `GET /api/listings/feed`, `POST /api/listings`, `PATCH/DELETE /api/listings/{id}`, `POST /api/listings/{id}/wishlist`, `POST /api/listings/{id}/swipe`, `POST /api/owners/{key}/follow`, `GET /api/wishlist`, `GET /api/following`, `GET /api/studio/listings`, `GET /api/studio/summary`.
+- **AI helpers** — `POST /api/ai/search`, `POST /api/ai/describe`, `POST /api/ai/outfit`, `GET /api/v1/chat/status`, `POST /api/v1/chat` (Server-Sent Events: `delta`, `listings`, `done`, `error`), `POST /api/v1/chat/photo`.
+- **Bookings** — `POST /api/bookings`, `GET /api/bookings?role=renter|owner`, `GET /api/bookings/{id}`, `POST /api/bookings/{id}/approve`, `POST /api/bookings/{id}/decline`, `POST /api/bookings/{id}/payments`, `POST /api/bookings/{id}/action` (`dispatch`, `receive`, `request_return`, `confirm_return`, `cancel`, `dispute`), `POST /api/bookings/{id}/review`.
+- **Verification** — `GET/POST /api/verification`.
+- **Messages** — `GET /api/conversations`, `POST /api/conversations`, `GET /api/conversations/{id}/messages`, `POST /api/conversations/{id}/messages`.
+- **Admin (header `X-Admin-Key`)** — `GET /api/admin/summary`, `GET /api/admin/payments`, `POST /api/admin/payments/{id}/verify|reject|refund`, `GET /api/admin/verifications`, `POST /api/admin/verifications/{key}`, `GET /api/admin/bookings`, `POST /api/admin/bookings/{id}/resolve`.
 
 ## Production
 
-Set `APP_ENV=production`, `DATABASE_URL`, `CORS_ORIGINS` as exact HTTPS origins, one AI key and, if a person should approve badges, `ADMIN_KEY`. Run `npm run build` for the frontend in `dist`. Product links (`/product/{id}`) must reach the API, so add a rewrite from `/product/*` to the API service.
+Set `APP_ENV=production`, `DATABASE_URL` (PostgreSQL), `CORS_ORIGINS` as exact HTTPS origins, `ADMIN_KEY`, the payment settings, and one AI key. Run `npm run build` for the frontend in `dist`. Uploaded photos live in the database, so they survive redeploys on a host with a temporary disk.
