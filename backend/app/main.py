@@ -1,11 +1,12 @@
 """ZimShop AI API.
 
-The API serves three things:
-- the ChatGPT-style assistant at /api/v1/chat,
-- the shop workspace (shop, products, saved items and WhatsApp enquiries),
-- accounts, reviews and merchant TrustScore,
-- the social feed, Reels, SnapFind photo search, TrendGraph and merchant verification,
-- public product pages at /product/{id}.
+A clothing rental marketplace for Zimbabwe:
+- accounts and sign-in (renter and lender are the same kind of account),
+- listings, the discovery feed, the "Your Rotation" feed and natural-language search,
+- bookings, payments, reviews and ID verification,
+- in-app chat between renters and owners,
+- the ZimShop AI rental assistant at /api/v1/chat,
+- admin controls for payment checks and ID checks (X-Admin-Key).
 """
 import logging
 import os
@@ -20,49 +21,33 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
 from .accounts import router as accounts_router
-from .accounts_saved import router as accounts_saved_router
 from .assistant import router as assistant_router
+from .bookings import router as bookings_router
 from .database import Base, engine
 from .media_store import read_upload
-from .accounts_auth import router as accounts_auth_router
-from .social_feed import router as social_feed_router
-from .workspaces_shop import router as workspace_shop_router
-from .product_page import router as product_page_router
-from .reels import router as reels_router
-from .social import router as social_router
-from .social_extra import router as social_extra_router
-from .store import router as store_router
-from .trends import router as trends_router
-from .trust import router as trust_router
+from .messages import router as messages_router
+from .rental import router as rental_router
 from .uploads_api import router as uploads_router
-from .verification import router as verification_router
-from .workspaces import router as workspace_router
-from .workspaces_orders import router as workspace_orders_router
-from .workspaces_ai import router as workspaces_ai_router
-from .workspaces_products import router as workspace_products_router
 
 production_mode = os.getenv("APP_ENV", "production").strip().casefold() == "production"
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="ZimShop AI API",
-    version="3.5.0",
+    version="4.0.0",
     docs_url=None if production_mode else "/docs",
     redoc_url=None if production_mode else "/redoc",
     openapi_url=None if production_mode else "/openapi.json",
 )
 
 default_origins = "http://localhost:4176,http://localhost:5173"
-# The public site is always allowed, even if CORS_ORIGINS was set before the
-# domain existed. Buyers on zimshopai.co.zw must reach the API.
-SITE_ORIGINS = ("https://zimshopai.co.zw", "https://www.zimshopai.co.zw")
+SITE_ORIGINS = (
+    "https://zimshopai.co.zw",
+    "https://www.zimshopai.co.zw",
+)
 allowed_origins = list(dict.fromkeys([
     *SITE_ORIGINS,
-    *[
-        origin.strip()
-        for origin in os.getenv("CORS_ORIGINS", default_origins).split(",")
-        if origin.strip()
-    ],
+    *[origin.strip() for origin in os.getenv("CORS_ORIGINS", default_origins).split(",") if origin.strip()],
 ]))
 app.add_middleware(
     CORSMiddleware,
@@ -72,29 +57,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(assistant_router)
 app.include_router(accounts_router)
-app.include_router(accounts_saved_router)
-app.include_router(workspace_router)
-app.include_router(workspace_orders_router)
-app.include_router(workspaces_ai_router)
-app.include_router(workspace_products_router)
-app.include_router(trust_router)
-app.include_router(social_router)
-app.include_router(social_extra_router)
-app.include_router(reels_router)
-app.include_router(store_router)
-app.include_router(trends_router)
 app.include_router(uploads_router)
-app.include_router(verification_router)
-app.include_router(accounts_auth_router)
-app.include_router(social_feed_router)
-app.include_router(workspace_shop_router)
-app.include_router(product_page_router)
+app.include_router(rental_router)
+app.include_router(bookings_router)
+app.include_router(messages_router)
+app.include_router(assistant_router)
+
 
 @app.get("/uploads/{relative:path}")
 def serve_upload(relative: str, request: Request) -> Response:
-    """Serve an uploaded photo, reel or sound from the database (or local disk)."""
+    """Serve an uploaded photo, ID scan or selfie from the database (or local disk)."""
     found = read_upload(relative)
     if found is None:
         raise HTTPException(status_code=404, detail="File not found.")
@@ -135,17 +108,7 @@ def initialize_database() -> None:
             raise RuntimeError("Production CORS_ORIGINS must contain only explicit HTTPS origins.")
         if os.getenv("ALLOW_DEV_ORIGINS", "").strip().casefold() == "true":
             raise RuntimeError("ALLOW_DEV_ORIGINS must be off in production.")
-
     Base.metadata.create_all(bind=engine)
-    from .migrations import (
-        migrate_accounts_schema, migrate_bot_product_image_schema, migrate_orders_schema, migrate_profile_schema, migrate_sms_schema,
-    )
-
-    migrate_sms_schema(engine)
-    migrate_accounts_schema(engine)
-    migrate_orders_schema(engine)
-    migrate_bot_product_image_schema(engine)
-    migrate_profile_schema(engine)
 
 
 @app.get("/health")
