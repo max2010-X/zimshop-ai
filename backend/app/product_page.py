@@ -26,7 +26,7 @@ PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>{title} · Kaen Zw</title>
+<title>{title} · ZimShop AI</title>
 <meta name="description" content="{description}" />
 <style>
   :root {{ color-scheme: dark; --lime:#c7f252; --ink:#080808; --panel:#141414; --line:#262626; --grey:#a3a3a3; }}
@@ -64,7 +64,7 @@ PAGE = """<!doctype html>
 </head>
 <body>
 <div class="wrap">
-  <header class="top"><span class="mark">K</span><span class="brand">Kaen Zw<i>.</i></span></header>
+  <header class="top"><span class="mark">Z</span><span class="brand">ZimShop<i>.</i></span></header>
   {body}
 </div>
 <script>
@@ -89,7 +89,7 @@ if (form) {{
     try {{
       const response = await fetch("/api/orders", {{
         method: "POST",
-        headers: {{ "Content-Type": "application/json", "X-KaenZw-Client": clientId() }},
+        headers: {{ "Content-Type": "application/json", "X-ZimShop-Client": clientId() }},
         body: JSON.stringify(payload),
       }});
       if (!response.ok) {{
@@ -107,10 +107,10 @@ if (form) {{
 }}
 function clientId() {{
   try {{
-    const saved = localStorage.getItem("kaenzw.client.v1") || localStorage.getItem("zimshop.client.v1");
-    if (saved) {{ localStorage.setItem("kaenzw.client.v1", saved); return saved; }}
+    const saved = localStorage.getItem("zimshop.client.v1");
+    if (saved) return saved;
     const fresh = "c" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
-    localStorage.setItem("kaenzw.client.v1", fresh);
+    localStorage.setItem("zimshop.client.v1", fresh);
     return fresh;
   }} catch {{ return "guest"; }}
 }}
@@ -121,10 +121,10 @@ function clientId() {{
 
 NOT_FOUND = PAGE.format(
     title="Product not found",
-    description="This product is no longer on Kaen Zw.",
+    description="This product is no longer on ZimShop AI.",
     body='<div class="empty"><h1>This product is not available</h1>'
          '<p class="meta">The seller may have removed it.</p>'
-         '<p><a href="' + SITE_URL + '/">Ask Kaen Zw for something else</a></p></div>',
+         '<p><a href="' + SITE_URL + '/">Ask ZimShop AI for something else</a></p></div>',
 )
 
 
@@ -155,7 +155,7 @@ def product_page(product_id: str, session: Session = Depends(get_session)) -> HT
     link = f"{SITE_URL}/product/{product.id}?ref={product.client_id}"
     fallback_message = (
         f"Hello {profile.shop_name}, I want to order {product.name} "
-        f"(ID {product.id}) at ${total:.2f} from Kaen Zw. {link}"
+        f"(ID {product.id}) at ${total:.2f} from ZimShop AI. {link}"
     )
     fallback_link = whatsapp_url(profile.phone, fallback_message)
 
@@ -200,7 +200,7 @@ def product_page(product_id: str, session: Session = Depends(get_session)) -> HT
       <input name="buyer_town" maxlength="120" placeholder="{escape(product.town or 'Masvingo')}" />
       <button class="order" type="submit">Send enquiry on WhatsApp</button>
       <p class="note">This is an enquiry. The seller confirms the price, delivery and payment in WhatsApp.
-      Kaen Zw does not take payment.</p>
+      ZimShop AI does not take payment.</p>
       <p class="err"></p>
     </div>
   </form>
@@ -211,7 +211,7 @@ def product_page(product_id: str, session: Session = Depends(get_session)) -> HT
     <span class="trust"><b>{trust['score']}</b> TrustScore · {escape(trust['label'])} · {trust['stars']:.1f} from {trust['reviews']} review(s)</span>
   </div>
   {review_html}
-  <p class="meta"><a href="{SITE_URL}/">Ask Kaen Zw for more products</a></p>
+  <p class="meta"><a href="{SITE_URL}/">Ask ZimShop AI for more products</a></p>
 """
 
     html = PAGE.format(

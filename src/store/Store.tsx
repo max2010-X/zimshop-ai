@@ -54,13 +54,13 @@ export function Store() {
     <div className="store">
       <header className="store-top">
         <div className="store-bar">
-          <a className="store-logo" href="#/" aria-label="Kaen Zw home">
+          <a className="store-logo" href="#/" aria-label="ZimShop home">
             <span className="brand-mark">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
                 <path d="M6 8h12l-1 12H7L6 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" />
               </svg>
             </span>
-            <span className="brand-word">Kaen Zw<i>.</i></span>
+            <span className="brand-word">ZimShop<i>.</i></span>
           </a>
           <a className="icon-button" href="#/orders" aria-label="Your orders"><Bell size={20} /></a>
         </div>
@@ -74,7 +74,7 @@ export function Store() {
 
       <div className="store-banner">
         <ShieldCheck size={16} />
-        <p><b>Order on WhatsApp.</b> You agree the price with the shop. Kaen Zw takes no payment.</p>
+        <p><b>Order on WhatsApp.</b> You agree the price with the shop. ZimShop takes no payment.</p>
       </div>
 
       <nav className="store-chips" aria-label="Categories">

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .models import BotProduct
 from .phone import whatsapp_url
 
-SITE_URL = "https://www.kaenzw.co.zw"
+SITE_URL = "https://www.zimshopai.co.zw"
 MAX_RESULTS = 3
 MAX_LISTINGS = 400
 
@@ -104,7 +104,7 @@ def money(price: str, currency: str | None) -> str:
 def enquiry_text(*, name: str, product_id: str, price: str, quantity: int = 1, variant: str = "", link: str = "") -> str:
     """The WhatsApp message for one product. It names the real product and price."""
     lines = [
-        "Hello, I want to order this item from Kaen Zw:",
+        "Hello, I want to order this item from ZimShop AI:",
         "",
         f"Product: {name}",
     ]

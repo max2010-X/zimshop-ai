@@ -1,7 +1,7 @@
 """Workspace API: My Shop, My Products and My Orders.
 
 Every row below belongs to one owner key: the account when the seller is signed
-in, else the browser id from the X-KaenZw-Client header. A buyer may stay a
+in, else the browser id from the X-ZimShop-Client header. A buyer may stay a
 guest. A merchant sees the same shop on any phone after login.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ from .social import author_avatar, is_verified
 from .trust import record_review, trust_score
 
 router = APIRouter(prefix="/api", tags=["workspace"])
-SITE_URL = "https://www.kaenzw.co.zw"
+SITE_URL = "https://www.zimshopai.co.zw"
 PRODUCT_STATUSES = {"live", "draft"}
 
 # An enquiry only becomes an order when the merchant confirms it.
@@ -197,7 +197,7 @@ def product_dict(product: ShopProduct) -> dict[str, Any]:
 def enquiry_message(order: ShopOrder) -> str:
     """The WhatsApp text a buyer sends. It names the real product and price."""
     lines = [
-        f"Hello {order.shop_name or 'seller'}, I want to order this item from Kaen Zw:",
+        f"Hello {order.shop_name or 'seller'}, I want to order this item from ZimShop AI:",
         "",
         f"Product: {order.product_name or 'Product'}",
         f"Product ID: {order.product_id}",

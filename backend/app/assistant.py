@@ -1,10 +1,10 @@
-"""Kaen Zw chat endpoint.
+"""ZimShop AI chat endpoint.
 
 POST /api/v1/chat streams the answer as Server-Sent Events.
 
 Each message is first checked by the shop router in shop.py: product search,
 the seller listing flow, my shop views and business help are answered from the
-real database. Anything else goes to the AI model with the Kaen Zw system
+real database. Anything else goes to the AI model with the ZimShop AI system
 prompt. When no AI provider is configured the endpoint says so instead of
 faking an answer.
 """

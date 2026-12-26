@@ -15,7 +15,7 @@ export function ProfilePic({ account, large = false }: { account: Account; large
     try {
       const url = await uploadAvatar(file);
       await updateAccount({ avatar_url: url });
-      window.dispatchEvent(new Event("kaenzw:account"));
+      window.dispatchEvent(new Event("zimshop:account"));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "The photo did not save.");
     } finally {
@@ -69,7 +69,7 @@ export function InviteSteps() {
       <p className="ws-muted">
         {sent >= 3
           ? "Done. You sent the invite link to 3 friends."
-          : `Send the Kaen Zw link to ${need} more ${need === 1 ? "friend" : "friends"}. Your account opens when 3 are sent.`}
+          : `Send the ZimShop link to ${need} more ${need === 1 ? "friend" : "friends"}. Your account opens when 3 are sent.`}
       </p>
       <div className="invite-bar" aria-hidden="true">
         {[0, 1, 2].map((index) => (

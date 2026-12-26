@@ -4,19 +4,13 @@ import type { Shop, WsProduct, OrderStatus, WsOrder, Trust, SavedItem, Review, F
 export * from "./apiTypes";
 export * from "./apiAuth";
 
-const CLIENT_KEY = "kaenzw.client.v1";
-const OLD_CLIENT_KEY = "zimshop.client.v1";
-const TOKEN_KEY = "kaenzw.token.v1";
-const OLD_TOKEN_KEY = "zimshop.token.v1";
+const CLIENT_KEY = "zimshop.client.v1";
+const TOKEN_KEY = "zimshop.token.v1";
 
 export function clientId(): string {
   try {
-    // Keep the browser id from before the rename so guest shops and orders stay linked.
-    const saved = localStorage.getItem(CLIENT_KEY) || localStorage.getItem(OLD_CLIENT_KEY);
-    if (saved) {
-      localStorage.setItem(CLIENT_KEY, saved);
-      return saved;
-    }
+    const saved = localStorage.getItem(CLIENT_KEY);
+    if (saved) return saved;
     const fresh = "c" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
     localStorage.setItem(CLIENT_KEY, fresh);
     return fresh;
@@ -32,7 +26,7 @@ export const absolute = (url: string | null | undefined): string => {
 
 export function readToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY) || localStorage.getItem(OLD_TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
@@ -40,15 +34,10 @@ export function readToken(): string | null {
 
 export function writeToken(value: string | null): void {
   try {
-    if (value) {
-      localStorage.setItem(TOKEN_KEY, value);
-      localStorage.removeItem(OLD_TOKEN_KEY);
-    } else {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(OLD_TOKEN_KEY);
-    }
+    if (value) localStorage.setItem(TOKEN_KEY, value);
+    else localStorage.removeItem(TOKEN_KEY);
   } catch { /* storage can be blocked */ }
-  window.dispatchEvent(new Event("kaenzw:account"));
+  window.dispatchEvent(new Event("zimshop:account"));
 }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -57,7 +46,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     ...init,
     headers: {
       "Content-Type": "application/json",
-      "X-KaenZw-Client": clientId(),
+      "X-ZimShop-Client": clientId(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     },

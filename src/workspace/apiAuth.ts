@@ -20,10 +20,10 @@ export const deleteAccount = (password: string) =>
 export const sendInvite = (friendPhone = "") =>
   request<{ account: Account }>("/api/auth/invite", { method: "POST", body: JSON.stringify({ friend_phone: friendPhone }) });
 export const inviteLink = (): string => {
-  const base = typeof window !== "undefined" ? window.location.origin : "https://kaenzw.co.zw";
+  const base = typeof window !== "undefined" ? window.location.origin : "https://zimshopai.co.zw";
   return `${base}/`;
 };
-export const inviteText = (): string => `Join me on Kaen Zw, Zimbabwe's social shop. Shop and sell here: ${inviteLink()}`;
+export const inviteText = (): string => `Join me on ZimShop AI, Zimbabwe's social shop. Shop and sell here: ${inviteLink()}`;
 export async function uploadFile(kind: "avatar" | "video" | "audio", file: Blob): Promise<string> {
   const body = new FormData();
   body.append("file", file, kind === "video" ? "video.mp4" : kind === "audio" ? "sound.mp3" : "photo.jpg");

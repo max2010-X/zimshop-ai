@@ -82,14 +82,14 @@ export function OrderSheet({ picked, onClose, onNotice }: { picked: Picked; onCl
                 )}
                 Place order on WhatsApp
               </button>
-              <p className="ws-muted">The shop answers in WhatsApp. You agree the price there. No payment goes through Kaen Zw.</p>
+              <p className="ws-muted">The shop answers in WhatsApp. You agree the price there. No payment goes through ZimShop.</p>
             </>
           ) : (
             <>
               <p className="ws-ok">This is a demo product. No real shop takes this order.</p>
               <a className="store-wa lime" href="#/chat"
                 onClick={(event) => { event.preventDefault(); onClose(); askQuestion(ask); }}>
-                <Sparkles size={16} /> Ask Kaen Zw for a real one
+                <Sparkles size={16} /> Ask ZimShop AI for a real one
               </a>
               <a className="ws-button ghost" href="#/store" onClick={(event) => { event.preventDefault(); onClose(); }}>
                 Browse the shops

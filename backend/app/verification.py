@@ -40,7 +40,7 @@ def verification_checks(session: Session, key: str) -> list[dict[str, Any]]:
         except ValueError:
             account = None
     return [
-        {"name": "Your name on the account", "ok": bool(account and account.name.strip() and account.name.strip().lower() != "kaenzw user")},
+        {"name": "Your name on the account", "ok": bool(account and account.name.strip() and account.name.strip().lower() != "zimshop user")},
         {"name": "A profile picture", "ok": bool((account is not None and getattr(account, "avatar_url", None)) or (profile and profile.logo_url))},
         {"name": "3 friends invited on WhatsApp", "ok": bool(account and int(getattr(account, "invites_sent", 0) or 0) >= 3)},
         {"name": "A real shop name", "ok": bool(profile and profile.shop_name and profile.shop_name.strip().lower() != "my shop")},

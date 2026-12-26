@@ -115,7 +115,7 @@ export function RealCard({ post, following, saved, onFollow, onLike, onComment, 
       ) : (
         <button className="post-order" type="button"
           onClick={() => askQuestion(post.body || `Find products from ${shop}${post.town ? ` in ${post.town}` : ""}`)}>
-          <Sparkles size={16} /> Ask Kaen Zw about this
+          <Sparkles size={16} /> Ask ZimShop AI about this
           <span aria-hidden="true">›</span>
         </button>
       )}

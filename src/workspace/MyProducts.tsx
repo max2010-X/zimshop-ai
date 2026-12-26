@@ -159,7 +159,7 @@ export function MyProducts() {
   }
 
   async function share(product: WsProduct) {
-    const text = `${product.name} - ${money(product.price)}${product.town ? ` in ${product.town}` : ""}. Order on Kaen Zw.`;
+    const text = `${product.name} - ${money(product.price)}${product.town ? ` in ${product.town}` : ""}. Order on ZimShop AI.`;
     if (await copyText(`${text} ${product.share_url}`)) {
       setCopied(product.id);
       window.setTimeout(() => setCopied(""), 1400);
@@ -504,4 +504,4 @@ export function orderOnWhatsApp(phone: string, message: string): string {
 }
 
 export const productWhatsApp = (product: WsProduct) =>
-  whatsappShare(`${product.name} - ${money(product.price)} on Kaen Zw. ${product.share_url}`);
+  whatsappShare(`${product.name} - ${money(product.price)} on ZimShop AI. ${product.share_url}`);

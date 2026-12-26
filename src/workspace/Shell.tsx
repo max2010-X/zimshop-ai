@@ -13,7 +13,7 @@ type Props = {
   children: ReactNode;
 };
 
-export function WorkspaceShell({ title, subtitle, eyebrow = "Kaen Zw", navKey = "shop", children }: Props) {
+export function WorkspaceShell({ title, subtitle, eyebrow = "ZimShop AI", navKey = "shop", children }: Props) {
   return (
     <div className="ws">
       <header className="ws-top">
@@ -21,9 +21,9 @@ export function WorkspaceShell({ title, subtitle, eyebrow = "Kaen Zw", navKey = 
           <ArrowLeft size={17} />
           <span>Home</span>
         </a>
-        <a className="ws-brand" href="#/" aria-label="Kaen Zw home">
+        <a className="ws-brand" href="#/" aria-label="ZimShop AI home">
           <span className="brand-mark"><Fingerprint size={18} strokeWidth={2.6} /></span>
-          <span className="brand-word">Kaen Zw<i>.</i></span>
+          <span className="brand-word">ZimShop<i>.</i></span>
         </a>
         <AccountButton />
       </header>

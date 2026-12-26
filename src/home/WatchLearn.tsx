@@ -6,12 +6,12 @@ import { readToken } from "../workspace/api";
 import "./watch.css";
 
 // The tutorial video and its poster are made from the real site screens and
-// stored as durable uploads on the Kaen Zw server.
+// stored as durable uploads on the ZimShop AI server.
 const VIDEO_PATH = "/uploads/videos/504b4149bb83b9686734e59f8db07c72.mp4";
 const POSTER_PATH = "/uploads/avatars/55dfc983fc40a14d79bbe7dd82ab1991.jpg";
 const VIDEO_URL = `${apiBase}${VIDEO_PATH}`;
 const POSTER_URL = `${apiBase}${POSTER_PATH}`;
-const DOWNLOAD_NAME = "kaenzw-tutorial.mp4";
+const DOWNLOAD_NAME = "zimshop-tutorial.mp4";
 
 /**
  * A pop-up card for visitors who are not signed in. It shows the short
@@ -29,10 +29,10 @@ export function WatchLearn() {
       setSignedIn(nowSignedIn);
       if (nowSignedIn) setOpen(false);
     };
-    window.addEventListener("kaenzw:account", onAccount);
+    window.addEventListener("zimshop:account", onAccount);
     window.addEventListener("storage", onAccount);
     return () => {
-      window.removeEventListener("kaenzw:account", onAccount);
+      window.removeEventListener("zimshop:account", onAccount);
       window.removeEventListener("storage", onAccount);
     };
   }, []);
@@ -72,14 +72,14 @@ export function WatchLearn() {
         </button>
 
         <p className="watch-eye"><PlayCircle size={15} /> Watch and learn</p>
-        <h2>See how Kaen Zw works</h2>
+        <h2>See how ZimShop AI works</h2>
         <p className="watch-lead">
           One short video shows the home feed, Reels, the AI chat and the Store.
           Learn how to find a product and order it on WhatsApp.
         </p>
 
         <div className="watch-video">
-          <video controls playsInline preload="metadata" poster={POSTER_URL} aria-label="Kaen Zw tutorial video">
+          <video controls playsInline preload="metadata" poster={POSTER_URL} aria-label="ZimShop AI tutorial video">
             <source src={VIDEO_URL} type="video/mp4" />
             Your browser cannot play this video. Use the download button below.
           </video>

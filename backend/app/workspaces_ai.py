@@ -36,7 +36,7 @@ def _local_captions(product: str, price: str) -> list[dict[str, str]]:
             "kind": "Viral",
             "text": f"POV: you finally found {product} for only {clean_price}. "
                     f"Stock is moving fast in Zimbabwe. Send a message before it is gone. "
-                    f"#KaenZw #Zimbabwe #TikTokZimbabwe",
+                    f"#ZimShop #Zimbabwe #TikTokZimbabwe",
         },
         {
             "kind": "Sales",
@@ -48,7 +48,7 @@ def _local_captions(product: str, price: str) -> list[dict[str, str]]:
             "kind": "Shona",
             "text": f"{product} yawanikwa {clean_price}. "
                     f"Tumirai meseji kuti muodere nhasi. "
-                    f"Tinotumira munzvimbo dzese dzeZimbabwe. #KaenZw",
+                    f"Tinotumira munzvimbo dzese dzeZimbabwe. #ZimShop",
         },
     ]
 
@@ -59,7 +59,7 @@ def _local_ad(product: str, platform: str, budget: str) -> dict[str, Any]:
         "text": f"{product} is available now. Order today and get it fast. "
                 f"We accept EcoCash and cash. Reply to this {platform} post or send a message to order.",
         "headline": f"{product} - order today",
-        "hashtags": "#KaenZw #Zimbabwe #Harare #Masvingo #BuyLocal #EcoCash",
+        "hashtags": "#ZimShop #Zimbabwe #Harare #Masvingo #BuyLocal #EcoCash",
         "budget_note": f"${amount} reaches about {int(float(amount) * 900)} people in Zimbabwe in 3 days. "
                        f"Boost in the evening, 6pm to 9pm.",
         "share_url": f"{SITE_URL}/?ask={quote('Show me ' + product)}",
@@ -85,7 +85,7 @@ def generate_captions(payload: CopyPayload) -> dict[str, Any]:
                 cleaned.append({"kind": str(item.get("kind") or "Caption")[:20], "text": str(item["text"])[:400]})
         if len(cleaned) == 3:
             return {"captions": cleaned, "provider": provider or "AI"}
-    return {"captions": _local_captions(payload.product, payload.price), "provider": "Kaen Zw"}
+    return {"captions": _local_captions(payload.product, payload.price), "provider": "ZimShop"}
 
 
 @router.post("/ads/generate")
@@ -108,7 +108,7 @@ def generate_ad(payload: AdPayload) -> dict[str, Any]:
             "share_url": fallback["share_url"],
             "provider": provider or "AI",
         }
-    return {**_local_ad(payload.product, payload.platform, payload.budget), "provider": "Kaen Zw"}
+    return {**_local_ad(payload.product, payload.platform, payload.budget), "provider": "ZimShop"}
 
 
 @router.post("/products/description")

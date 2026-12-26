@@ -29,7 +29,7 @@ export function Sidebar({
       <div className="sidebar-head">
         <a className="brand" href="/" onClick={(event) => { event.preventDefault(); onNewChat(); }}>
           <span className="brand-mark"><Fingerprint size={21} strokeWidth={2.6} /></span>
-          <span className="brand-word">Kaen Zw<i>.</i></span>
+          <span className="brand-word">ZimShop<i>.</i></span>
         </a>
         <button className="icon-button sidebar-close" type="button" aria-label="Close menu" onClick={onClose}>
           <PanelLeftClose size={18} />

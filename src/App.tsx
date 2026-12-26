@@ -46,7 +46,7 @@ export default function App() {
   const active = conversations.find((item) => item.id === activeId) ?? null;
 
   useEffect(() => {
-    localStorage.setItem("kaenzw.chat.v2", JSON.stringify(conversations));
+    localStorage.setItem("zimshop.chat.v2", JSON.stringify(conversations));
   }, [conversations]);
 
   useEffect(() => {
@@ -336,10 +336,10 @@ export default function App() {
             onClick={() => setSidebarOpen(true)}>
             <Menu size={22} />
           </button>
-          <span className="topbar-title">Kaen Zw</span>
-          <a className="topbar-mobile-brand" href="#/" aria-label="Kaen Zw">
+          <span className="topbar-title">ZimShop AI</span>
+          <a className="topbar-mobile-brand" href="#/" aria-label="ZimShop AI">
             <span className="brand-mark"><Fingerprint size={18} strokeWidth={2.6} /></span>
-            <span className="brand-word">Kaen Zw<i>.</i></span>
+            <span className="brand-word">ZimShop<i>.</i></span>
           </a>
           <span className="topbar-spacer" />
           {status && !status.configured &&
@@ -426,8 +426,8 @@ export default function App() {
                 }
               }}
               rows={1}
-              placeholder="Ask Kaen Zw..."
-              aria-label="Ask Kaen Zw"
+              placeholder="Ask ZimShop AI..."
+              aria-label="Ask ZimShop AI"
               maxLength={8000}
             />
             {busy ? (
@@ -441,7 +441,7 @@ export default function App() {
             )}
           </form>
           <p className="composer-note">
-            Kaen Zw can make mistakes. Check prices, stock and delivery with the seller.
+            ZimShop AI can make mistakes. Check prices, stock and delivery with the seller.
           </p>
         </div>
       </main>

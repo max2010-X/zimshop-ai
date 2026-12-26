@@ -30,8 +30,8 @@ export function useAccount() {
     };
     load();
     const onChange = () => load();
-    window.addEventListener("kaenzw:account", onChange);
-    return () => { live = false; window.removeEventListener("kaenzw:account", onChange); };
+    window.addEventListener("zimshop:account", onChange);
+    return () => { live = false; window.removeEventListener("zimshop:account", onChange); };
   }, []);
 
   return { account, ready };
@@ -63,7 +63,7 @@ export function AccountButton() {
           onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
           <div className="sheet auth-sheet">
             <header className="sheet-head">
-              <h2>{account ? "Your account" : "Sign in to Kaen Zw"}</h2>
+              <h2>{account ? "Your account" : "Sign in to ZimShop"}</h2>
               <button className="icon-button" type="button" aria-label="Close" onClick={() => setOpen(false)}>✕</button>
             </header>
             <div className="sheet-body">
@@ -106,7 +106,7 @@ function TypeSwitch({ account }: { account: Account }) {
     setError("");
     try {
       await updateAccount({ account_type: kind });
-      window.dispatchEvent(new Event("kaenzw:account"));
+      window.dispatchEvent(new Event("zimshop:account"));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Could not switch the account type.");
     } finally {
@@ -153,7 +153,7 @@ function DeleteAccount() {
       await deleteAccount(password);
       writeToken(null);
       setOpen(false);
-      window.dispatchEvent(new Event("kaenzw:account"));
+      window.dispatchEvent(new Event("zimshop:account"));
       window.location.reload();
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Could not delete the account.");
@@ -205,7 +205,7 @@ function AuthForm({ onDone }: { onDone: () => void }) {
         <p className="ws-ok">Account created. One last step.</p>
         <InviteSteps />
         <button className="ws-button" type="button" onClick={() => { onDone(); window.location.reload(); }}>
-          Continue to Kaen Zw
+          Continue to ZimShop
         </button>
       </div>
     );
@@ -220,7 +220,7 @@ function AuthForm({ onDone }: { onDone: () => void }) {
         ? await signIn(phone.trim(), password)
         : await signUp(phone.trim(), password, name.trim(), accountType);
       writeToken(result.token);
-      window.dispatchEvent(new Event("kaenzw:account"));
+      window.dispatchEvent(new Event("zimshop:account"));
       if (!result.account.invites_done) {
         setNeedInvite(true);
         return;

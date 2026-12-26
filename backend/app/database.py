@@ -8,7 +8,7 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 if not DATABASE_URL or DATABASE_URL.startswith("******"):
-    DATABASE_URL = "sqlite:///./kaenzw.db"
+    DATABASE_URL = "sqlite:///./zimshop.db"
 
 engine_kwargs = {"pool_pre_ping": True}
 if DATABASE_URL.startswith("sqlite"):
@@ -30,7 +30,7 @@ def normalize_phrase(value: str) -> str:
 
 
 def _env_term_set() -> set[str]:
-    raw = os.getenv("KAENZW_CUSTOM_TERMS", "").strip()
+    raw = os.getenv("ZIMSHOP_CUSTOM_TERMS", "").strip()
     if not raw:
         return set()
     terms: set[str] = set()

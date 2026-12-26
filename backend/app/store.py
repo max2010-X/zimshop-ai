@@ -1,8 +1,8 @@
-"""The public store: every live product from every business on Kaen Zw.
+"""The public store: every live product from every business on ZimShop.
 
 The store is read-only. A buyer opens a product and the order runs through the
 same WhatsApp enquiry as the workspace (`POST /api/orders`), so an enquiry here
-is never a sale and no payment goes through Kaen Zw.
+is never a sale and no payment goes through ZimShop.
 """
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def store_products(
             "category": product.category,
             "stock": product.stock,
             "shop_id": product.client_id,
-            "shop_name": profile.shop_name if profile else "Kaen Zw shop",
+            "shop_name": profile.shop_name if profile else "ZimShop shop",
             "shop_avatar": (profile.logo_url if profile else None) or author_avatar(session, product.client_id),
             "verified": is_verified(session, product.client_id),
             "boosted": bool(product.boosted_until),
@@ -129,11 +129,11 @@ def business_page(client_id: str, session: Session = Depends(get_session)) -> di
             "place_url": whatsapp_url(phone, message),
         })
 
-    chat_message = f"Hello {shop_name}, I found your business on Kaen Zw and I want to ask about your products."
+    chat_message = f"Hello {shop_name}, I found your business on ZimShop AI and I want to ask about your products."
     return {
         "id": client_id,
         "shop_name": shop_name,
-        "owner_name": resolved_name if resolved_name != "Kaen Zw user" else shop_name,
+        "owner_name": resolved_name if resolved_name != "ZimShop user" else shop_name,
         "avatar_url": avatar,
         "verified": verified,
         "town": town,

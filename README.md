@@ -1,6 +1,6 @@
-# Kaen Zw
+# ZimShop AI
 
-Kaen Zw is a social shop for buyers and sellers in Zimbabwe. The website opens on a home feed: a search box, story circles, and posts from shops. The bottom navigation is Home, Reels, AI, Store and Profile; the AI button opens the ChatGPT-style assistant with its conversation sidebar.
+ZimShop AI is a social shop for buyers and sellers in Zimbabwe. The website opens on a home feed: a search box, story circles, and posts from shops. The bottom navigation is Home, Reels, AI, Store and Profile; the AI button opens the ChatGPT-style assistant with its conversation sidebar.
 
 The frontend is React and TypeScript (Vite). The API is FastAPI with PostgreSQL.
 
@@ -11,13 +11,13 @@ The frontend is React and TypeScript (Vite). The API is FastAPI with PostgreSQL.
 - **Chat** — `#/chat` is the assistant. Answers stream from a real AI model. Chats are saved in the browser only.
 - **Profile** — `#/profile` shows the account, the shop badges and shortcuts to My Shop, My Products, My Orders, Feed, Reels and the chat.
 - **Search** — buyer words find live products from real shops, plus chat listings. Cards show the real name, price, town and stock. AI never supplies a product, price or stock level.
-- **WhatsApp ordering** — every product card and product page has an **Order on WhatsApp** button. The link opens the correct merchant's WhatsApp with a filled-in message: product name, product ID, price, quantity, variant and product link. Kaen Zw never takes payment; the merchant and the buyer agree payment and delivery in WhatsApp.
+- **WhatsApp ordering** — every product card and product page has an **Order on WhatsApp** button. The link opens the correct merchant's WhatsApp with a filled-in message: product name, product ID, price, quantity, variant and product link. ZimShop AI never takes payment; the merchant and the buyer agree payment and delivery in WhatsApp.
 - **Product page** — `/product/{id}` shows one live listing with the same WhatsApp order form.
 - **My Shop** — shop details, sales, captions, advertising and a short advisor.
 - **My Products** — add, edit, duplicate, boost and delete products, with photos and stock.
 - **My Orders** — the enquiry trail from both sides. A buyer opening WhatsApp is an **enquiry**, not a sale. Statuses: enquiry sent, waiting for seller, confirmed, preparing, ready, completed, cancelled. Only the merchant confirms, prepares and completes. The buyer can cancel early and mark an order as received when it is ready.
 - **Feed** — `#/feed` is the social feed. A seller posts a photo, a video link or words, with an optional product attached. Anyone can like and comment. A verified shop shows a badge.
-- **SnapFind** — a tab on the feed. Upload a photo and Kaen Zw lists live products with a similar colour and shape. It says "looks like", never "same item".
+- **SnapFind** — a tab on the feed. Upload a photo and ZimShop lists live products with a similar colour and shape. It says "looks like", never "same item".
 - **TrendGraph** — a tab on the feed. Enquiries per day for 7 days, the categories buyers look at, the towns with the most listings, and the top products. All numbers come from the database.
 - **Verification** — a seller asks for a badge in My Shop. Six written checks run on the real shop row. With `ADMIN_KEY` set, a moderator approves or rejects in the Moderation tab. Without it, passing the checks verifies the shop.
 - **Legal pages** — `/terms/`, `/privacy/` and `/contact/` stay public.
@@ -50,7 +50,7 @@ There is no online checkout, no payment gateway and no delivery partner in this 
 - `GET /api/trends` returns the TrendGraph numbers.
 - `GET /api/verification` and `POST /api/verification` show and request the badge. `GET /api/admin/verifications` and `POST /api/admin/verifications/{owner_key}` need the `X-Admin-Key` header that matches `ADMIN_KEY`.
 
-A browser identifies itself with the `X-KaenZw-Client` header, a random id kept in localStorage. A signed-in account uses a bearer token instead.
+A browser identifies itself with the `X-ZimShop-Client` header, a random id kept in localStorage. A signed-in account uses a bearer token instead.
 
 ## Production
 

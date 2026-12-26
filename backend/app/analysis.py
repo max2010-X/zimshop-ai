@@ -11,7 +11,7 @@ def normalize_text(value: str) -> str:
 
 
 def load_custom_terms() -> set[str]:
-    value = os.getenv("KAENZW_CUSTOM_TERMS", "").strip()
+    value = os.getenv("ZIMSHOP_CUSTOM_TERMS", "").strip()
     if not value:
         return set()
     terms = set()

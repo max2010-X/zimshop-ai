@@ -1,4 +1,4 @@
-"""Seller mode: the step-by-step listing flow that publishes to Kaen Zw."""
+"""Seller mode: the step-by-step listing flow that publishes to ZimShop AI."""
 from __future__ import annotations
 
 import re
@@ -24,7 +24,7 @@ def start_listing() -> dict[str, Any]:
     return step_reply(
         "photo",
         {},
-        "Great! Let's put your product on Kaen Zw. I will ask one short question at a time.\n\n"
+        "Great! Let's put your product on ZimShop AI. I will ask one short question at a time.\n\n"
         "**Step 1 of 6:** Send me a photo of your product. Tap the paperclip and choose a picture, "
         "or type *skip*.",
     )
@@ -53,7 +53,7 @@ def publish(session: Session, data: dict[str, Any]) -> dict[str, Any]:
     stock = int(data.get("stock") or 1)
     product = BotProduct(
         name=name,
-        description=f"{name} from {town}. Sold by {shop}. Listed in the Kaen Zw chat.",
+        description=f"{name} from {town}. Sold by {shop}. Listed in the ZimShop AI chat.",
         price=money(f"${data.get('price') or ''}", "USD"),
         availability=f"In stock: {stock}" if stock > 0 else "Out of stock",
         image_url=data.get("image_url") or None,
@@ -130,7 +130,7 @@ def listing_turn(session: Session, state: dict[str, Any], message: str, photo_ur
         return step_reply(
             "confirm", data,
             "Here is your product card. Check the photo, name, price, town and stock.\n\n"
-            "Should I publish it on Kaen Zw? Reply **YES**.",
+            "Should I publish it on ZimShop AI? Reply **YES**.",
             [preview_card(data)],
         )
 
@@ -140,7 +140,7 @@ def listing_turn(session: Session, state: dict[str, Any], message: str, photo_ur
             share = catalog_buy_url(str(data.get("name") or ""))
             return {
                 "text": (
-                    f"Done! **{card['name']}** is live now on Kaen Zw.\n\n"
+                    f"Done! **{card['name']}** is live now on ZimShop AI.\n\n"
                     f"Price: {card['price']}\nTown: {card['town']}\nStock: {card['stock']}\n\n"
                     f"Share link: {share}"
                 ),

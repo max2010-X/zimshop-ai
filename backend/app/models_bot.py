@@ -28,7 +28,7 @@ class BotWorkflow(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
-    business_name: Mapped[str] = mapped_column(String(200), nullable=False, default="Kaen Zw")
+    business_name: Mapped[str] = mapped_column(String(200), nullable=False, default="ZimShop")
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
     workflow: Mapped[dict] = mapped_column(JSON, nullable=False)
     phone_number: Mapped[str | None] = mapped_column(String(40))

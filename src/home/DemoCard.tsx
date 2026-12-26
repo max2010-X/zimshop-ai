@@ -80,7 +80,7 @@ export function DemoCard({ post, following, liked, saved, onFollow, onLike, onSa
 
       <a className="post-order" href="#/chat"
         onClick={(event) => { event.preventDefault(); askQuestion(post.ask); }}>
-        <Sparkles size={16} /> Ask Kaen Zw to find this
+        <Sparkles size={16} /> Ask ZimShop AI to find this
         <span aria-hidden="true">›</span>
       </a>
     </article>

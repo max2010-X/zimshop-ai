@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://kaenzw.co.zw/sitemap.xml
+Sitemap: https://zimshopai.co.zw/sitemap.xml

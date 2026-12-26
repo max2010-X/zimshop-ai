@@ -43,7 +43,7 @@ export type DemoPost = {
 export const DEMO_POSTS: DemoPost[] = [
   {
     id: "demo-1",
-    shop: "Kaen Zw",
+    shop: "ZimShop AI",
     town: "Harare",
     at: "2h ago",
     verified: true,
@@ -51,11 +51,11 @@ export const DEMO_POSTS: DemoPost[] = [
     art: { url: PHOTO.sneakers, emoji: "👟" },
     price: "$45",
     caption: "Step up your style with these purple and white sneakers. Comfort. Quality. Great price.",
-    tags: ["#Fashion", "#Sneakers", "#KaenZw"],
+    tags: ["#Fashion", "#Sneakers", "#ZimShopAI"],
     likes: 412,
     comments: [
       { author: "Tariro M.", body: "Do you have size 7?" },
-      { author: "Kaen Zw", body: "Yes. Send the size on WhatsApp and the shop checks the stock." },
+      { author: "ZimShop AI", body: "Yes. Send the size on WhatsApp and the shop checks the stock." },
     ],
     category: "fashion",
     ask: "Find white and purple sneakers size 7 in Harare",
@@ -125,7 +125,7 @@ export const DEMO_REELS: DemoReel[] = [
   },
   {
     id: "demo-reel-2",
-    shop: "Kaen Zw",
+    shop: "ZimShop AI",
     town: "Harare",
     verified: true,
     avatar: PHOTO.avatar1,

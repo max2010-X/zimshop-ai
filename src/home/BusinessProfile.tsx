@@ -131,7 +131,7 @@ export function BusinessProfile({ account }: { account: Account }) {
             <Star size={13} /> {(shop?.rating ?? 5).toFixed(1)} stars · {sales} completed sales
           </p>
           <p className="ws-muted">
-            A buyer clicking WhatsApp is an enquiry. Only you confirm the order. Kaen Zw takes no payment.
+            A buyer clicking WhatsApp is an enquiry. Only you confirm the order. ZimShop takes no payment.
           </p>
           <a className="ws-button ghost small" href="#/shop"><Eye size={14} /> Ask for the verified badge</a>
         </section>

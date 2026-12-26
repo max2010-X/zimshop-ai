@@ -39,10 +39,10 @@ export type Listing = { step: string; data: Record<string, unknown> };
 
 export type Order = { id: string; name: string; price: string; town: string; seller: string; at: number };
 
-export const STORAGE_KEY = "kaenzw.chat.v2";
-export const THEME_KEY = "kaenzw.theme";
-export const SHOP_KEY = "kaenzw.shop.products.v1";
-export const ORDERS_KEY = "kaenzw.orders.v1";
+export const STORAGE_KEY = "zimshop.chat.v2";
+export const THEME_KEY = "zimshop.theme";
+export const SHOP_KEY = "zimshop.shop.products.v1";
+export const ORDERS_KEY = "zimshop.orders.v1";
 
 export const suggestions = [
   "Laptop Masvingo under $200",

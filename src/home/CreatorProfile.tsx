@@ -11,7 +11,7 @@ import { loadReels, type Reel } from "./reelsApi";
 import { whenAgo } from "./demo";
 import "./profile.css";
 
-const FOLLOW_KEY = "kaenzw.following.v1";
+const FOLLOW_KEY = "zimshop.following.v1";
 
 function followingCount(): number {
   try {
@@ -40,13 +40,13 @@ export function CreatorProfile({ account }: { account: Account }) {
     return () => { live = false; };
   }, []);
 
-  const handle = "@" + (account.name || "kaenzw").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 20);
+  const handle = "@" + (account.name || "zimshop").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 20);
   const likes = reels.reduce((total, reel) => total + reel.likes, 0);
 
   async function saveName() {
     try {
       await updateAccount({ name: name.trim() });
-      window.dispatchEvent(new Event("kaenzw:account"));
+      window.dispatchEvent(new Event("zimshop:account"));
       setEditing(false);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Could not save the name.");
@@ -54,10 +54,10 @@ export function CreatorProfile({ account }: { account: Account }) {
   }
 
   async function share() {
-    const text = `${account.name} on Kaen Zw`;
+    const text = `${account.name} on ZimShop AI`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Kaen Zw", text, url: `${window.location.origin}/#/profile` });
+        await navigator.share({ title: "ZimShop AI", text, url: `${window.location.origin}/#/profile` });
         return;
       } catch { /* the user closed the sheet */ }
     }
