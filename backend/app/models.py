@@ -1,5 +1,11 @@
-"""All database tables. The definitions live in models_bot, models_shop and
-models_accounts so each file stays small; importing this module registers them."""
-from .models_bot import Followup, BotWorkflow, BotContact, BotConversation, User, AuthSession, BotCampaign, BotCampaignTarget, BotProduct
-from .models_shop import ShopProfile, ShopProduct, ShopOrder, ShopOrderEvent
-from .models_accounts import ShopAccount, AccountSession, SavedProduct, ShopReview, FeedPost, FeedLike, FeedComment, ShopVerification, BotLearnedPhrase, BotBusinessProfile, AccountInvite, MediaBlob
+"""All database tables. Importing this module registers them on Base.metadata."""
+from .models_accounts import AccountSession, MediaBlob, ShopAccount
+from .models_rental import (
+    Booking, Conversation, FeedDecision, Follow, Listing, Message, OwnerProfile, Payment,
+    Review, Verification, WishlistItem,
+)
+
+__all__ = [
+    "AccountSession", "Booking", "Conversation", "FeedDecision", "Follow", "Listing", "MediaBlob",
+    "Message", "OwnerProfile", "Payment", "Review", "ShopAccount", "Verification", "WishlistItem",
+]
