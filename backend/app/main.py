@@ -5,6 +5,7 @@ A clothing rental marketplace for Zimbabwe:
 - listings, the discovery feed, the "Your Rotation" feed and natural-language search,
 - bookings, payments, reviews and ID verification,
 - in-app chat between renters and owners,
+- people matching by town, interests and shared taste,
 - the ZimShop AI rental assistant at /api/v1/chat,
 - admin controls for payment checks and ID checks (X-Admin-Key).
 """
@@ -26,6 +27,7 @@ from .bookings import router as bookings_router
 from .database import Base, engine
 from .media_store import read_upload
 from .messages import router as messages_router
+from .people import router as people_router
 from .rental import router as rental_router
 from .uploads_api import router as uploads_router
 
@@ -34,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="ZimShop AI API",
-    version="4.0.0",
+    version="4.1.0",
     docs_url=None if production_mode else "/docs",
     redoc_url=None if production_mode else "/redoc",
     openapi_url=None if production_mode else "/openapi.json",
@@ -62,6 +64,7 @@ app.include_router(uploads_router)
 app.include_router(rental_router)
 app.include_router(bookings_router)
 app.include_router(messages_router)
+app.include_router(people_router)
 app.include_router(assistant_router)
 
 

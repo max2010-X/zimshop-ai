@@ -23,6 +23,17 @@ class OwnerProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class RentalInterest(Base):
+    """A profile interest tag, such as "Wedding guest" or "Sneakers". Used to match people."""
+    __tablename__ = "rental_interests"
+    __table_args__ = (UniqueConstraint("owner_key", "tag", name="uq_rental_interest"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    owner_key: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    tag: Mapped[str] = mapped_column(String(40), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class Listing(Base):
     """One clothing item for rent."""
     __tablename__ = "rental_listings"

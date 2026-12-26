@@ -2,7 +2,7 @@
 from .models_accounts import AccountSession, MediaBlob, ShopAccount
 from .models_rental import (
     Booking, Conversation, FeedDecision, Follow, Listing, Message, OwnerProfile, Payment,
-    Review, Verification, WishlistItem,
+    RentalInterest, Review, Verification, WishlistItem,
 )
 
 __all__ = [
