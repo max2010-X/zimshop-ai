@@ -3,12 +3,10 @@ import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { api, photoUrl, uploadPhoto } from "../api";
 import { useAuth } from "../auth";
 import { Empty, Spinner, money } from "../ui";
-import { BookingCard } from "./Bookings";
-import type { Booking, Listing, Meta } from "../types";
+import type { Listing, Meta } from "../types";
 
 type Summary = {
-  listings_total: number; listings_active: number; requests_waiting: number; active_rentals: number;
-  completed: number; earned_verified: number; deposits_held: number;
+  listings_total: number; listings_active: number; requests_waiting?: number; active_rentals?: number;
 };
 
 type Payload = {
@@ -29,10 +27,8 @@ function toPayload(listing: Listing): Payload {
 
 export function Studio() {
   const { account, openAuth } = useAuth();
-  const [tab, setTab] = useState<"listings" | "requests" | "earnings">("listings");
   const [summary, setSummary] = useState<Summary | null>(null);
   const [listings, setListings] = useState<Listing[]>([]);
-  const [requests, setRequests] = useState<Booking[]>([]);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -44,15 +40,13 @@ export function Studio() {
     setLoading(true);
     setError("");
     try {
-      const [summaryRes, listingsRes, requestsRes, metaRes] = await Promise.all([
+      const [summaryRes, listingsRes, metaRes] = await Promise.all([
         api<Summary>("/api/studio/summary"),
         api<{ listings: Listing[] }>("/api/studio/listings"),
-        api<{ bookings: Booking[] }>("/api/bookings?role=owner"),
         api<Meta>("/api/meta"),
       ]);
       setSummary(summaryRes);
       setListings(listingsRes.listings);
-      setRequests(requestsRes.bookings);
       setMeta(metaRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load Studio.");
@@ -107,7 +101,7 @@ export function Studio() {
         <div>
           <span className="eyebrow">Lender Studio</span>
           <h1 className="display">Your wardrobe business</h1>
-          <p className="muted">List items, answer requests and track verified earnings.</p>
+          <p className="muted">List items. Renters book with you on WhatsApp or by phone.</p>
         </div>
         <button className="btn btn-dark" onClick={() => openForm(null)}><Plus size={17} /> List an item</button>
       </div>
@@ -115,11 +109,17 @@ export function Studio() {
       {summary && (
         <div className="stat-grid">
           <div className="stat"><span>Live listings</span><b>{summary.listings_active}<small> / {summary.listings_total}</small></b></div>
-          <div className="stat"><span>Requests waiting</span><b>{summary.requests_waiting}</b></div>
-          <div className="stat"><span>Active rentals</span><b>{summary.active_rentals}</b></div>
-          <div className="stat accent"><span>Verified earnings</span><b>{money(summary.earned_verified)}</b></div>
+          <div className="stat accent"><span>All listings</span><b>{summary.listings_total}</b></div>
         </div>
       )}
+
+      <div className="notice studio-notice">
+        <b>How bookings work</b>
+        <p className="small">
+          Renters tap WhatsApp or call on your listing. Your message includes the advert link and the item photo.
+          Add your WhatsApp / phone number in <a href="#/profile">Profile</a> so renters can reach you, then agree the dates, rent and deposit together.
+        </p>
+      </div>
 
       {error && <p className="error">{error}</p>}
 
@@ -136,13 +136,7 @@ export function Studio() {
         />
       )}
 
-      <div className="tabs">
-        <button className={tab === "listings" ? "tab active" : "tab"} onClick={() => setTab("listings")}>My listings</button>
-        <button className={tab === "requests" ? "tab active" : "tab"} onClick={() => setTab("requests")}>Requests & rentals</button>
-        <button className={tab === "earnings" ? "tab active" : "tab"} onClick={() => setTab("earnings")}>Earnings</button>
-      </div>
-
-      {loading ? <Spinner /> : tab === "listings" ? (
+      {loading ? <Spinner /> : (
         listings.length === 0 ? (
           <Empty title="No listings yet" text="Add your first piece with up to 4 photos. You set the price per day and the deposit.">
             <button className="btn btn-dark" onClick={() => openForm(null)}><Plus size={17} /> List an item</button>
@@ -161,6 +155,7 @@ export function Studio() {
                   <span className={listing.is_active ? "status status-completed" : "status status-declined"}>{listing.is_active ? "Live" : "Hidden"}</span>
                 </div>
                 <div className="studio-actions">
+                  <a className="btn btn-ghost btn-sm" href={`#/listing/${listing.id}`}>View</a>
                   <button className="btn btn-ghost btn-sm" onClick={() => openForm(listing)}>Edit</button>
                   <button className="btn btn-ghost btn-sm" onClick={() => void toggleActive(listing)}>{listing.is_active ? "Hide" : "Show"}</button>
                   <button className="btn btn-ghost btn-sm danger" onClick={() => void remove(listing)} aria-label="Delete listing"><Trash2 size={15} /></button>
@@ -169,29 +164,6 @@ export function Studio() {
             ))}
           </div>
         )
-      ) : tab === "requests" ? (
-        requests.length === 0 ? (
-          <Empty title="No rental requests yet" text="When someone asks for one of your items, it will show here for you to approve or decline." />
-        ) : (
-          <div className="booking-list">
-            {requests.map((booking) => <BookingCard key={booking.id} booking={booking} meta={meta} onChanged={() => void load()} />)}
-          </div>
-        )
-      ) : (
-        <div className="earnings">
-          <div className="stat-grid">
-            <div className="stat accent"><span>Verified rent earnings</span><b>{money(summary?.earned_verified || 0)}</b></div>
-            <div className="stat"><span>Deposits held for renters</span><b>{money(summary?.deposits_held || 0)}</b></div>
-            <div className="stat"><span>Completed rentals</span><b>{summary?.completed || 0}</b></div>
-          </div>
-          <div className="notice">
-            <b>How payout works</b>
-            <p className="small">
-              Money counts as earned only after a person checks the renter's payment. ZimShop AI never confirms a payment by itself.
-              The ZimShop team pays out your verified earnings to your EcoCash or bank number. Deposits stay held until the item comes back in good condition.
-            </p>
-          </div>
-        </div>
       )}
     </div>
   );

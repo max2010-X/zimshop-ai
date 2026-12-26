@@ -120,6 +120,7 @@ export type Meta = {
   max_photos: number;
   ecocash_number: string;
   cash_name: string;
+  whatsapp_number?: string;
 };
 
 export type Conversation = {
