@@ -1,0 +1,13 @@
+{
+  "name": "ZimShop AI",
+  "short_name": "ZimShop AI",
+  "description": "Clothing rental marketplace in Zimbabwe",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF6EF",
+  "theme_color": "#FAF6EF",
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
