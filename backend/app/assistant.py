@@ -95,12 +95,11 @@ def find_listings(message: str) -> tuple[list[dict[str, Any]], str]:
 RULES_REPLY = (
     "Here is how renting works on ZimShop AI:\n"
     "1. The minimum rental is 3 days. Price = price per day x days.\n"
-    "2. You send a request with your dates. The owner approves or declines.\n"
-    "3. After approval you pay the rent and a refundable deposit by EcoCash or another listed method.\n"
-    "4. A person checks the payment. The booking is marked paid only after that.\n"
-    "5. Collect or receive the item, wear it, then return it. The owner checks it.\n"
-    "6. The deposit comes back after a good return. Both sides can leave a review.\n\n"
-    "Open Bookings to see your real booking status."
+    "2. Open an item and tap Book on WhatsApp or Call. Your message carries the advert link and the item photo.\n"
+    "3. Agree the dates, the rent and the refundable deposit directly with the owner on WhatsApp or by phone.\n"
+    "4. Collect the item or get it delivered, wear it, then return it to the owner.\n"
+    "5. The deposit comes back after the owner checks the item is fine.\n\n"
+    "ZimShop AI does not take payments or bookings. Never send money before you are sure the item and the owner are real."
 )
 
 
@@ -114,14 +113,13 @@ def rules_reply(message: str, listings: list[dict[str, Any]]) -> str:
         )
     elif any(word in low for word in ("return", "late", "damage")):
         text = (
-            "Return the item on or before the end date in the booking. Open Bookings and tap Request return. "
-            "The owner checks the item and confirms the return. Late returns or damage can be charged from the deposit."
+            "Agree the return date with the owner on WhatsApp or by phone and return the item on or before that day. "
+            "The owner checks the item. Late returns or damage can be charged from the deposit."
         )
     elif any(word in low for word in ("pay", "ecocash", "price", "cost", "fee")):
         text = (
-            "You pay only after the owner approves your request. Send the rent and the refundable deposit using EcoCash, "
-            "OneMoney, InnBucks or bank transfer, then submit the payment reference in Bookings. "
-            "A person checks the payment before the booking is marked paid. ZimShop AI never confirms a payment for you."
+            "You agree the rent and the refundable deposit with the owner on WhatsApp or by phone. ZimShop AI does not take payments. "
+            "Never send money before you are sure the item and the owner are real, and never share your EcoCash PIN or a one-time code."
         )
     elif any(word in low for word in ("verify", "identity", "id", "sign up", "account", "register")):
         text = (
@@ -131,7 +129,7 @@ def rules_reply(message: str, listings: list[dict[str, Any]]) -> str:
     elif any(word in low for word in ("list", "lend", "earn", "owner", "sell")):
         text = (
             "To lend clothes, sign in and open Studio. Tap List an item, add up to 4 photos, a price per day and a deposit. "
-            "You choose collection or courier. When someone requests your item, you approve or decline it in Studio."
+            "You choose collection or courier. Add your WhatsApp / phone number in Profile. Renters message or call you on WhatsApp to book."
         )
     else:
         text = RULES_REPLY
