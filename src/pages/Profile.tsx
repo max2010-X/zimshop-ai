@@ -208,8 +208,9 @@ export function Profile() {
               </label>
             </div>
             <label className="field">
-              <span className="label">WhatsApp number for collection (optional)</span>
+              <span className="label">WhatsApp / phone number for bookings</span>
               <input className="input" value={whatsapp} onChange={(event) => setWhatsapp(event.target.value)} maxLength={40} inputMode="tel" placeholder="0771 234 567" />
+              <span className="tiny muted">Renters will message or call this number on WhatsApp to book your items.</span>
             </label>
             <label className="field">
               <span className="label">Short bio</span>
@@ -303,7 +304,7 @@ export function Profile() {
         </section>
       )}
 
-      <p className="tiny muted center">Your ZimShop AI account is free. Payments and deposits are shown in <a href="#/bookings">Bookings</a>.</p>
+      <p className="tiny muted center">Your ZimShop AI account is free. Bookings and payments happen directly with the owner on WhatsApp or by phone. Never send money before you are sure.</p>
     </div>
   );
 }

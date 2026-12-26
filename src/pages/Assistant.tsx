@@ -411,7 +411,7 @@ export function Assistant() {
         </form>
         {busy && <div className="chat-thinking"><Spinner /></div>}
       </div>
-      <p className="tiny muted center">ZimShop AI cannot take payments, approve bookings or change a booking. Open Bookings to see real status.</p>
+      <p className="tiny muted center">ZimShop AI cannot take payments or bookings. Book directly with the owner on WhatsApp or by phone.</p>
     </div>
   );
 }
