@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Calendar, Heart, MapPin, MessageCircle, ShieldCheck, Share2, Truck } from "lucide-react";
+import { Calendar, Heart, MapPin, MessageCircle, Phone, Share2, ShieldCheck, Truck } from "lucide-react";
 import { api, photoUrl } from "../api";
 import { useAuth } from "../auth";
-import { Empty, Spinner, Stars, money } from "../ui";
-import type { Listing } from "../types";
+import { shareItemWithPicture, telLink, waLink } from "../wa";
+import { Empty, ListingCard, Spinner, Stars, money } from "../ui";
+import type { Listing, Meta } from "../types";
 
 function iso(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -13,10 +14,19 @@ function addDays(base: Date, days: number): string {
   copy.setDate(copy.getDate() + days);
   return iso(copy);
 }
+function absoluteUrl(url: string): string {
+  try {
+    return new URL(url, window.location.origin).href;
+  } catch {
+    return url;
+  }
+}
 
 export function ListingPage({ id }: { id: string }) {
   const { account, openAuth } = useAuth();
   const [listing, setListing] = useState<Listing | null>(null);
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [related, setRelated] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -24,22 +34,21 @@ export function ListingPage({ id }: { id: string }) {
   const [following, setFollowing] = useState(false);
   const [start, setStart] = useState(() => addDays(new Date(), 1));
   const [end, setEnd] = useState(() => addDays(new Date(), 4));
-  const [delivery, setDelivery] = useState("collection");
-  const [address, setAddress] = useState("");
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [bookingDone, setBookingDone] = useState(false);
-  const [formError, setFormError] = useState("");
+  const [shared, setShared] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const data = await api<{ listing: Listing }>(`/api/listings/${id}`);
+      const [data, metaRes] = await Promise.all([
+        api<{ listing: Listing }>(`/api/listings/${id}`),
+        api<Meta>("/api/meta").catch(() => null),
+      ]);
       setListing(data.listing);
       setWished(data.listing.wishlisted);
       setFollowing(data.listing.following);
-      setDelivery(data.listing.delivery === "postal" ? "postal" : "collection");
+      if (metaRes) setMeta(metaRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load that item.");
     } finally {
@@ -51,6 +60,24 @@ export function ListingPage({ id }: { id: string }) {
     void load();
   }, [load]);
 
+  // "Complete the look": more items from the same category. Like other rental apps.
+  useEffect(() => {
+    if (!listing) return;
+    let live = true;
+    (async () => {
+      try {
+        const data = await api<{ listings: Listing[] }>(`/api/listings?category=${encodeURIComponent(listing.category)}&limit=10`);
+        if (!live) return;
+        setRelated(data.listings.filter((item) => item.id !== listing.id).slice(0, 4));
+      } catch {
+        /* the section stays hidden when this fails */
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [listing]);
+
   const days = useMemo(() => {
     if (!start || !end) return 0;
     const diff = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000);
@@ -58,6 +85,28 @@ export function ListingPage({ id }: { id: string }) {
   }, [start, end]);
   const subtotal = listing ? listing.price_per_day * Math.max(days, 0) : 0;
   const total = listing ? subtotal + listing.deposit_amount : 0;
+
+  const advertLink = listing ? `${window.location.origin}${window.location.pathname}#/listing/${listing.id}` : "";
+  const photoLink = listing && listing.photos[0] ? absoluteUrl(photoUrl(listing.photos[0])) : "";
+  const ownerPhone = (listing?.owner.whatsapp || meta?.whatsapp_number || "").trim();
+  const callHref = telLink(ownerPhone);
+
+  const waText = useMemo(() => {
+    if (!listing) return "";
+    const parts = [
+      `Hi ${listing.owner.name}, I want to rent "${listing.title}" from ZimShop AI.`,
+      `${money(listing.price_per_day)} per day${listing.deposit_amount > 0 ? ` plus ${money(listing.deposit_amount)} refundable deposit` : ""}.`,
+      listing.size ? `Size: ${listing.size}` : "",
+      listing.colour ? `Colour: ${listing.colour}` : "",
+      `${listing.city}${listing.suburb ? `, ${listing.suburb}` : ""}`,
+      days > 0 ? `Dates: ${start} to ${end} (${days} day${days === 1 ? "" : "s"})` : "",
+      days > 0 ? `Estimate: ${money(total)}` : "",
+      days > 0 && days < 3 ? "I know the minimum rental is 3 days." : "",
+      `Advert link: ${advertLink}`,
+      photoLink ? `Photo: ${photoLink}` : "",
+    ];
+    return parts.filter(Boolean).join("\n");
+  }, [listing, days, start, end, total, advertLink, photoLink]);
 
   async function toggleWish() {
     if (!account) return openAuth();
@@ -94,29 +143,16 @@ export function ListingPage({ id }: { id: string }) {
     }
   }
 
-  async function requestBooking(event: React.FormEvent) {
-    event.preventDefault();
-    if (!account) return openAuth();
+  async function shareAdvert() {
     if (!listing) return;
-    setFormError("");
-    if (days < 3) {
-      setFormError("The minimum rental is 3 days. Pick a later return date.");
-      return;
-    }
-    if (delivery === "postal" && !address.trim()) {
-      setFormError("Add your delivery address, town and phone number.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await api("/api/bookings", {
-        body: { listing_id: listing.id, start_date: start, end_date: end, delivery_method: delivery, delivery_address: address, note },
-      });
-      setBookingDone(true);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Could not send the request.");
-    } finally {
-      setBusy(false);
+    setShared("");
+    const text = `Rent "${listing.title}" for ${money(listing.price_per_day)} a day on ZimShop AI.`;
+    const done = await shareItemWithPicture({ title: listing.title, text, url: advertLink, imageUrl: photoLink });
+    if (!done) {
+      const fallbackText = `${text}\n${advertLink}${photoLink ? `\nPhoto: ${photoLink}` : ""}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(fallbackText)}`, "_blank", "noreferrer");
+    } else {
+      setShared("Advert ready to share with its picture.");
     }
   }
 
@@ -126,7 +162,7 @@ export function ListingPage({ id }: { id: string }) {
   }
 
   const photos = listing.photos;
-  const shareText = `${listing.title} — ${money(listing.price_per_day)}/day to rent on ZimShop AI. ${window.location.href}`;
+  const shareText = `${listing.title} — ${money(listing.price_per_day)}/day to rent on ZimShop AI. ${advertLink}${photoLink ? ` Photo: ${photoLink}` : ""}`;
 
   return (
     <div className="wrap listing-page">
@@ -157,7 +193,8 @@ export function ListingPage({ id }: { id: string }) {
             <span className="chip static">{listing.category}</span>
             <div className="row">
               <button className="icon-btn" onClick={() => void toggleWish()} aria-label="Wishlist"><Heart size={19} fill={wished ? "currentColor" : "none"} /></button>
-              <a className="icon-btn" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer" aria-label="Share on WhatsApp"><Share2 size={18} /></a>
+              <button className="icon-btn" onClick={() => void shareAdvert()} aria-label="Share advert with picture"><Share2 size={18} /></button>
+              <a className="icon-btn" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer" aria-label="Share on WhatsApp"><MessageCircle size={18} /></a>
             </div>
           </div>
           <h1 className="display listing-heading">{listing.title}</h1>
@@ -165,6 +202,9 @@ export function ListingPage({ id }: { id: string }) {
           <p className="small muted">
             <ShieldCheck size={15} /> Refundable deposit {money(listing.deposit_amount)} · Minimum 3 days
           </p>
+          {listing.retail_value > 0 && (
+            <p className="small retail-note">Retail price {money(listing.retail_value)}. Rent it for {money(listing.price_per_day)} a day instead of buying it.</p>
+          )}
 
           {listing.description && <p className="listing-desc">{listing.description}</p>}
 
@@ -197,64 +237,80 @@ export function ListingPage({ id }: { id: string }) {
           {!listing.is_owner && (
             <div className="row">
               <button className="btn btn-ghost btn-sm" onClick={() => void toggleFollow()}>{following ? "Following ✓" : "Follow owner"}</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => void messageOwner()} disabled={busy}><MessageCircle size={15} /> Message</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => void messageOwner()} disabled={busy}><MessageCircle size={15} /> Inbox message</button>
             </div>
           )}
 
           {listing.is_owner ? (
             <div className="notice">This is your listing. Manage it in <a href="#/studio">Studio</a>.</div>
-          ) : bookingDone ? (
-            <div className="notice success">
-              <b>Request sent to {listing.owner.name}.</b>
-              <p className="small">You pay only after the owner accepts. Track every step in <a href="#/bookings">Bookings</a>.</p>
-            </div>
           ) : (
-            <form className="booking-box" onSubmit={requestBooking}>
-              <h3 className="display">Rent this item</h3>
+            <div className="booking-box wa-box">
+              <h3 className="display">Book on WhatsApp or phone</h3>
+              <div className="wa-product">
+                {photos[0] ? <img src={photoUrl(photos[0])} alt={listing.title} /> : <span className="photo-fallback">Item</span>}
+                <div className="wa-product-info">
+                  <b>{listing.title}</b>
+                  <span className="small">{money(listing.price_per_day)}/day{listing.deposit_amount > 0 ? ` · deposit ${money(listing.deposit_amount)}` : ""}</span>
+                  <span className="tiny muted">The advert link and this picture go into your message.</span>
+                </div>
+              </div>
               <div className="two">
                 <label className="field">
                   <span className="label"><Calendar size={14} /> From</span>
-                  <input className="input" type="date" value={start} min={iso(new Date())} onChange={(event) => setStart(event.target.value)} required />
+                  <input className="input" type="date" value={start} min={iso(new Date())} onChange={(event) => setStart(event.target.value)} />
                 </label>
                 <label className="field">
                   <span className="label"><Calendar size={14} /> Return</span>
-                  <input className="input" type="date" value={end} min={addDays(new Date(start || iso(new Date())), 3)} onChange={(event) => setEnd(event.target.value)} required />
+                  <input className="input" type="date" value={end} min={addDays(new Date(start || iso(new Date())), 1)} onChange={(event) => setEnd(event.target.value)} />
                 </label>
               </div>
-              <div className="field">
-                <span className="label">How will you get it?</span>
-                <div className="seg">
-                  {(listing.delivery === "both" || listing.delivery === "collection") && (
-                    <button type="button" className={delivery === "collection" ? "seg-btn active" : "seg-btn"} onClick={() => setDelivery("collection")}>Collect in person</button>
-                  )}
-                  {(listing.delivery === "both" || listing.delivery === "postal") && (
-                    <button type="button" className={delivery === "postal" ? "seg-btn active" : "seg-btn"} onClick={() => setDelivery("postal")}>Courier delivery</button>
-                  )}
+              {days > 0 && (
+                <div className="price-box">
+                  <div><span>{money(listing.price_per_day)} × {days} day{days === 1 ? "" : "s"}</span><b>{money(subtotal)}</b></div>
+                  <div><span>Refundable deposit</span><b>{money(listing.deposit_amount)}</b></div>
+                  <div className="total"><span>Estimate to agree with owner</span><b>{money(total)}</b></div>
+                  {days < 3 && <p className="error small">Minimum rental is 3 days. Agree a longer stay with the owner.</p>}
                 </div>
-              </div>
-              {delivery === "postal" && (
-                <label className="field">
-                  <span className="label">Delivery address (street, town, phone)</span>
-                  <textarea className="textarea" value={address} onChange={(event) => setAddress(event.target.value)} rows={2} maxLength={300} required />
-                </label>
               )}
-              <label className="field">
-                <span className="label">Note for the owner (optional)</span>
-                <input className="input" value={note} onChange={(event) => setNote(event.target.value)} maxLength={400} placeholder="e.g. Wedding on Saturday" />
-              </label>
-              <div className="price-box">
-                <div><span>{money(listing.price_per_day)} × {Math.max(days, 0)} day{days === 1 ? "" : "s"}</span><b>{money(subtotal)}</b></div>
-                <div><span>Refundable deposit</span><b>{money(listing.deposit_amount)}</b></div>
-                <div className="total"><span>Total after approval</span><b>{money(total)}</b></div>
-                {days > 0 && days < 3 && <p className="error small">Minimum rental is 3 days.</p>}
+              <div className="wa-actions">
+                <a className="btn btn-wa full" href={waLink(ownerPhone, waText)} target="_blank" rel="noreferrer">
+                  <MessageCircle size={17} /> Book on WhatsApp
+                </a>
+                {callHref && (
+                  <a className="btn btn-ghost full" href={callHref}>
+                    <Phone size={16} /> Call {listing.owner.name}
+                  </a>
+                )}
+                <button type="button" className="btn btn-ghost full" onClick={() => void shareAdvert()}>
+                  <Share2 size={16} /> Share advert with picture
+                </button>
               </div>
-              {formError && <p className="error">{formError}</p>}
-              <button className="btn btn-dark full" disabled={busy}>{busy ? "Sending..." : account ? "Send rental request" : "Sign in to request"}</button>
-              <p className="tiny muted">You do not pay now. The owner accepts first, then you pay rent and deposit. A person checks the payment before it is marked paid.</p>
-            </form>
+              {shared && <p className="success-text">{shared}</p>}
+              {!ownerPhone && (
+                <p className="tiny muted">This owner has not added a WhatsApp number yet. The WhatsApp button opens WhatsApp so you can choose a contact, or send them an Inbox message.</p>
+              )}
+              <p className="tiny muted">
+                Bookings and payments are agreed directly with the owner on WhatsApp or by phone. Do not send money before you are sure the item and the owner are real. ZimShop AI does not take payments.
+              </p>
+            </div>
           )}
         </div>
       </div>
+
+      {related.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <div>
+              <span className="eyebrow">Complete the look</span>
+              <h2 className="display">You may also like</h2>
+            </div>
+            <a className="link-more" href={`#/browse?category=${encodeURIComponent(listing.category)}`}>More {listing.category.toLowerCase()}</a>
+          </div>
+          <div className="grid">
+            {related.map((item) => <ListingCard key={item.id} listing={item} />)}
+          </div>
+        </section>
+      )}
 
       {listing.listing_reviews && listing.listing_reviews.length > 0 && (
         <section className="section">
