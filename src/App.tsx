@@ -55,7 +55,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="topbar-inner">
-          <a href="#/" className="brand-mark">ZimShop <em>AI</em><span className="brand-tag">rental</span></a>
+          <a href="#/" className="brand-mark"><img className="brand-logo" src="/favicon-192.png" alt="" />ZimShop <em>AI</em><span className="brand-tag">rental</span></a>
           <nav className="nav-links" aria-label="Main">
             <a href="#/discover">Discover</a>
             <a href="#/browse">Browse</a>
@@ -83,7 +83,7 @@ export default function App() {
       <footer className="footer">
         <div className="wrap footer-inner">
           <div>
-            <div className="brand-mark">ZimShop <em>AI</em></div>
+            <div className="brand-mark"><img className="brand-logo" src="/favicon-192.png" alt="" />ZimShop <em>AI</em></div>
             <p className="small">Zimbabwe's wardrobe, shared. Rent the look, return the love.</p>
           </div>
           <div className="foot-links">
@@ -100,7 +100,7 @@ export default function App() {
         <a href="#/" aria-label="Home"><HomeIcon size={21} /><span>Home</span></a>
         <a href="#/discover" aria-label="Discover"><Layers size={21} /><span>Discover</span></a>
         <a href="#/ai" className="center" aria-label="AI helper"><Sparkles size={22} /><span>AI</span></a>
-        <a href="#/inbox" aria-label="Messages"><MessageCircle size={21} /><span>Inbox</span></a>
+        <a href="#/inbox" aria-label="Inbox"><MessageCircle size={21} /><span>Inbox</span></a>
         <a href="#/profile" aria-label="Profile"><UserIcon size={21} /><span>Profile</span></a>
       </nav>
     </div>

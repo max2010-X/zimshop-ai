@@ -1,4 +1,4 @@
-export type Profile = { kind: string; city: string; suburb: string; whatsapp: string; bio: string };
+export type Profile = { kind: string; city: string; suburb: string; whatsapp: string; bio: string; interests: string[] };
 
 export type Account = {
   key: string;
@@ -23,6 +23,17 @@ export type Owner = {
   verified: boolean;
   rating: number;
   reviews: number;
+};
+
+export type Person = Owner & {
+  interests: string[];
+  shared_interests: string[];
+  shared_categories: string[];
+  reasons: string[];
+  same_town: boolean;
+  same_suburb: boolean;
+  following: boolean;
+  score: number;
 };
 
 export type ListingReview = { id: string; rating: number; comment: string; author_name: string; created_at: string };
