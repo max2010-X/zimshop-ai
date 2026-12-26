@@ -28,7 +28,7 @@ export function Profile() {
 /** No login yet: pick the account type first, then sign up. */
 function GuestProfile() {
   return (
-    <WorkspaceShell navKey="profile" title="Join ZimShop" subtitle="One phone number keeps your shop or your videos.">
+    <WorkspaceShell navKey="profile" title="Join Kaen Zw" subtitle="One phone number keeps your shop or your videos.">
       <div className="ws-body">
         <section className="profile-hero">
           <h2>Choose the account that fits you</h2>
@@ -67,7 +67,7 @@ export function ProfileSettings({ account, onClose }: { account: Account; onClos
     setError("");
     try {
       await updateAccount({ account_type: kind });
-      window.dispatchEvent(new Event("zimshop:account"));
+      window.dispatchEvent(new Event("kaenzw:account"));
       onClose();
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Could not switch the account type.");
@@ -101,7 +101,7 @@ export function ProfileSettings({ account, onClose }: { account: Account; onClos
               placeholder="What do you sell or post?" />
           </label>
           <button className="ws-button ghost small" type="button" disabled={busy}
-            onClick={() => { setBusy(true); updateAccount({ bio }).then(() => window.dispatchEvent(new Event("zimshop:account"))).catch(() => undefined).finally(() => setBusy(false)); }}>
+            onClick={() => { setBusy(true); updateAccount({ bio }).then(() => window.dispatchEvent(new Event("kaenzw:account"))).catch(() => undefined).finally(() => setBusy(false)); }}>
             Save bio
           </button>
           {!account.invites_done && <InviteSteps />}

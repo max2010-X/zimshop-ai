@@ -1,4 +1,4 @@
-"""ZimShop AI API.
+"""Kaen Zw API.
 
 The API serves three things:
 - the ChatGPT-style assistant at /api/v1/chat,
@@ -45,7 +45,7 @@ production_mode = os.getenv("APP_ENV", "production").strip().casefold() == "prod
 logger = logging.getLogger(__name__)
 
 app = FastAPI(
-    title="ZimShop AI API",
+    title="Kaen Zw API",
     version="3.5.0",
     docs_url=None if production_mode else "/docs",
     redoc_url=None if production_mode else "/redoc",
@@ -54,8 +54,14 @@ app = FastAPI(
 
 default_origins = "http://localhost:4176,http://localhost:5173"
 # The public site is always allowed, even if CORS_ORIGINS was set before the
-# domain existed. Buyers on zimshopai.co.zw must reach the API.
-SITE_ORIGINS = ("https://zimshopai.co.zw", "https://www.zimshopai.co.zw")
+# domain existed. Buyers on kaenzw.co.zw must reach the API.
+SITE_ORIGINS = (
+    "https://kaenzw.co.zw",
+    "https://www.kaenzw.co.zw",
+    # Old address kept until the domain move is finished. Remove after that.
+    "https://zimshopai.co.zw",
+    "https://www.zimshopai.co.zw",
+)
 allowed_origins = list(dict.fromkeys([
     *SITE_ORIGINS,
     *[

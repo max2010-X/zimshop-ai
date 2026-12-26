@@ -32,7 +32,7 @@ export function BottomNav({ active }: { active: NavKey }) {
       {ITEMS.map(({ key, href, label, Icon }) => (
         <a key={label} className={`nav-item ${active === key ? "active" : ""}`} href={href}
           aria-current={active === key ? "page" : undefined}
-          aria-label={label === "AI" ? "Ask ZimShop AI" : label}>
+          aria-label={label === "AI" ? "Ask Kaen Zw" : label}>
           <Icon size={21} strokeWidth={active === key ? 2.3 : 1.9} />
           <span>{label}</span>
         </a>

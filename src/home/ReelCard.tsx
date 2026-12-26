@@ -106,10 +106,10 @@ export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, 
   const isExternal = /^https?:\/\//.test(productLink || "");
 
   async function share() {
-    const text = `${shop} on ZimShop AI: ${caption}`;
+    const text = `${shop} on Kaen Zw: ${caption}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "ZimShop AI", text, url: `${window.location.origin}/#/reels` });
+        await navigator.share({ title: "Kaen Zw", text, url: `${window.location.origin}/#/reels` });
         return;
       } catch { /* the user closed the share sheet */ }
     }
@@ -202,13 +202,13 @@ export function ReelCard({ reelId, active, poster, video, audioUrl, audioTitle, 
               </a>
             ) : (
               <a className="reel-cta" href="#/chat"
-                onClick={(event) => { event.preventDefault(); askQuestion(ask); }}>Ask ZimShop AI</a>
+                onClick={(event) => { event.preventDefault(); askQuestion(ask); }}>Ask Kaen Zw</a>
             )}
           </div>
         ) : (
           <a className="reel-cta" href="#/chat"
             onClick={(event) => { event.preventDefault(); askQuestion(ask); }}>
-            <Sparkles size={15} /> Ask ZimShop AI to find this
+            <Sparkles size={15} /> Ask Kaen Zw to find this
           </a>
         )}
       </div>

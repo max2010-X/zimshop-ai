@@ -37,7 +37,7 @@ export function MessageItem({ message, onProductOpen }: Props) {
       </span>
       <div className="message-body">
         {showTyping ? (
-          <div className="typing" role="status" aria-label="ZimShop AI is thinking">
+          <div className="typing" role="status" aria-label="Kaen Zw is thinking">
             <span className="typing-label">Thinking</span>
             <span className="typing-dots"><i /><i /><i /></span>
           </div>

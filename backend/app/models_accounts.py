@@ -58,7 +58,7 @@ class ShopReview(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 class FeedPost(Base):
-    """One post on the ZimShop social feed: a photo, a video link or words."""
+    """One post on the Kaen Zw social feed: a photo, a video link or words."""
     __tablename__ = "feed_posts"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

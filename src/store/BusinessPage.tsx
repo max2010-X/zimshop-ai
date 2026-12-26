@@ -33,7 +33,7 @@ export function BusinessPage({ id, productId }: { id: string; productId?: string
         <div className="store-bar">
           <a className="icon-button biz-back" href="#/store" aria-label="Back to the store"><ArrowLeft size={20} /></a>
           <strong className="biz-title">Business</strong>
-          <a className="biz-home" href="#/">ZimShop<i>.</i></a>
+          <a className="biz-home" href="#/">Kaen Zw<i>.</i></a>
         </div>
       </header>
 

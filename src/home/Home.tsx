@@ -10,8 +10,8 @@ import { commentPost, likePost, loadFeed, type FeedPost } from "../workspace/api
 import "./home.css";
 import "./post.css";
 
-const FOLLOW_KEY = "zimshop.following.v1";
-const SAVED_KEY = "zimshop.savedposts.v1";
+const FOLLOW_KEY = "kaenzw.following.v1";
+const SAVED_KEY = "kaenzw.savedposts.v1";
 
 function readSet(key: string): Set<string> {
   try {
@@ -79,7 +79,7 @@ export function Home() {
     const url = `${window.location.origin}/`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: "ZimShop AI", text, url });
+        await navigator.share({ title: "Kaen Zw", text, url });
         return;
       } catch { /* the user closed the share sheet */ }
     }
@@ -124,20 +124,20 @@ export function Home() {
     <div className="home">
       <header className="home-top">
         <div className="home-bar">
-          <a className="home-logo" href="#/" aria-label="ZimShop AI home">
+          <a className="home-logo" href="#/" aria-label="Kaen Zw home">
             <span className="brand-mark">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
                 <path d="M6 8h12l-1 12H7L6 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" />
               </svg>
             </span>
-            <span className="brand-word">ZimShop<i>.</i></span>
+            <span className="brand-word">Kaen Zw<i>.</i></span>
           </a>
           <div className="home-bar-actions">
             <a className="icon-button" href="#/orders" aria-label="Your orders">
               <Bell size={21} />
               <span className="bell-dot">3</span>
             </a>
-            <a className="icon-button" href="#/chat" aria-label="Ask ZimShop AI">
+            <a className="icon-button" href="#/chat" aria-label="Ask Kaen Zw">
               <MessageCircle size={21} />
             </a>
           </div>
@@ -151,7 +151,7 @@ export function Home() {
         }}>
           <Search size={17} />
           <input value={query} onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search products, creators and more…" aria-label="Search ZimShop"
+            placeholder="Search products, creators and more…" aria-label="Search Kaen Zw"
             enterKeyHint="search" />
           <button type="button" className="home-filter" aria-label="Show every post"
             onClick={() => { setFilter("all"); setQuery(""); }}><SlidersHorizontal size={16} /></button>
@@ -221,7 +221,7 @@ export function Home() {
           <div className="ws-empty">
             <Search size={24} />
             <h3>Nothing matched</h3>
-            <p>Try another word, or ask ZimShop AI to find it.</p>
+            <p>Try another word, or ask Kaen Zw to find it.</p>
           </div>
         )}
       </main>

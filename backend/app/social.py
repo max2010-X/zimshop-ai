@@ -28,7 +28,7 @@ from .trust import trust_score
 
 router = APIRouter(prefix="/api", tags=["social"])
 
-SITE_URL = "https://www.zimshopai.co.zw"
+SITE_URL = "https://www.kaenzw.co.zw"
 MAX_PHOTO = 5 * 1024 * 1024
 PHOTO_TYPES = {
     "image/jpeg": ".jpg",
@@ -76,7 +76,7 @@ def author_name(session: Session, key: str) -> tuple[str, str, str]:
             account = session.get(ShopAccount, UUID(hex=hex_part))
         except ValueError:
             account = None
-    name = (account.name if account else "") or (profile.shop_name if profile else "") or "ZimShop user"
+    name = (account.name if account else "") or (profile.shop_name if profile else "") or "Kaen Zw user"
     return name, (profile.shop_name if profile else ""), (profile.town if profile else "")
 
 
@@ -126,7 +126,7 @@ def post_dict(post: FeedPost, session: Session, viewer: str) -> dict[str, Any]:
         shop_name, town = post.shop_name, post.town
     return {
         "id": str(post.id),
-        "author": post.author_name or "ZimShop user",
+        "author": post.author_name or "Kaen Zw user",
         "avatar_url": author_avatar(session, post.owner_key),
         "audio_url": getattr(post, "audio_url", None),
         "audio_title": getattr(post, "audio_title", "") or "",
@@ -144,7 +144,7 @@ def post_dict(post: FeedPost, session: Session, viewer: str) -> dict[str, Any]:
         "comments": [
             {
                 "id": str(comment.id),
-                "author": comment.author_name or "ZimShop user",
+                "author": comment.author_name or "Kaen Zw user",
                 "avatar_url": getattr(comment, "author_avatar", None) or author_avatar(session, comment.owner_key),
                 "body": comment.body,
                 "at": _iso(comment.created_at),

@@ -1,7 +1,7 @@
 /** Sends a question to the chat without reloading the page. */
 
-const ASK_KEY = "zimshop.ask.v1";
-export const ASK_EVENT = "zimshop:ask";
+const ASK_KEY = "kaenzw.ask.v1";
+export const ASK_EVENT = "kaenzw:ask";
 
 function remember(text: string): void {
   try {

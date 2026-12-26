@@ -28,7 +28,7 @@ def register(payload: RegisterPayload, request: Request, session: Session = Depe
     kind = _clean_type(payload.account_type) or ("creator" if role == "buyer" else "business")
     account = ShopAccount(
         phone=phone,
-        name=payload.name.strip() or "ZimShop user",
+        name=payload.name.strip() or "Kaen Zw user",
         role=_role_for(kind),
         account_type=kind,
         password_hash=hash_password(payload.password),

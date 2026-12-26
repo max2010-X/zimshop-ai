@@ -329,7 +329,7 @@ function SnapFind() {
       <section className="ws-card">
         <header><h3>Snap a photo, find the product</h3></header>
         <p className="ws-muted">
-          Take a photo of the item you want. ZimShop finds live listings that look like it.
+          Take a photo of the item you want. Kaen Zw finds live listings that look like it.
           The match is by colour and shape, so check the photos yourself.
         </p>
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden

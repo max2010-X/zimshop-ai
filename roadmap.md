@@ -11,6 +11,6 @@
 - [x] Merchant verification badges and admin moderation.
 - [x] Home feed with stories and a bottom navigation: Home, Reels, AI, Store, Profile.
 - [x] Reels: short vertical videos with a cover photo, a product and a like.
-- [ ] Direct messages between a buyer and a merchant inside ZimShop.
+- [ ] Direct messages between a buyer and a merchant inside Kaen Zw.
 - [ ] Follow a shop and get its new posts in the feed.
 - [ ] Save a SnapFind photo and search again tomorrow.

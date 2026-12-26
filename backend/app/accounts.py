@@ -85,7 +85,13 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 def browser_key(request: Request) -> str:
-    raw = request.headers.get("x-zimshop-client") or request.query_params.get("client") or "guest"
+    # The old header name stays accepted so open tabs keep working after the rename.
+    raw = (
+        request.headers.get("x-kaenzw-client")
+        or request.headers.get("x-zimshop-client")
+        or request.query_params.get("client")
+        or "guest"
+    )
     cleaned = re.sub(r"[^A-Za-z0-9_-]", "", raw)[:64]
     return cleaned or "guest"
 

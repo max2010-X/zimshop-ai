@@ -49,7 +49,7 @@ def _distance(left: list[float], right: list[float]) -> float:
     return sum(abs(a - b) for a, b in zip(left, right)) / len(left)
 
 router = APIRouter(prefix="/api", tags=["social-extra"])
-SITE_URL = "https://www.zimshopai.co.zw"
+SITE_URL = "https://www.kaenzw.co.zw"
 MAX_PHOTO = 5 * 1024 * 1024
 PHOTO_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 SIGNATURE_GRID = 8
