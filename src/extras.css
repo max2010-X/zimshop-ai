@@ -1,6 +1,45 @@
 /* ---------- brand logo ---------- */
 .brand-logo { width: 26px; height: 26px; border-radius: 50%; align-self: center; flex-shrink: 0; }
 
+/* ---------- landing hero with sneaker background photo ---------- */
+.hero-wrap {
+  position: relative; overflow: hidden; color: #fff;
+  background: #1b1410 url("/hero-shox.webp") center 42% / cover no-repeat;
+}
+.hero-wrap::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(16, 12, 9, 0.9) 0%, rgba(16, 12, 9, 0.74) 36%, rgba(16, 12, 9, 0.28) 66%, rgba(16, 12, 9, 0.04) 100%);
+}
+.hero-inner { position: relative; z-index: 1; display: flex; align-items: center; min-height: 620px; padding-top: 68px; padding-bottom: 68px; }
+.hero-wrap .hero-copy { max-width: 600px; }
+.hero-wrap .eyebrow { color: var(--lime); }
+.hero-wrap .hero-title { color: #fff; }
+.hero-wrap .hero-title em { color: var(--lime); }
+.hero-wrap .hero-sub { color: rgba(255, 255, 255, 0.9); }
+.hero-wrap .hero-cta .btn-dark { background: var(--lime); color: var(--ink); }
+.hero-wrap .hero-cta .btn-dark:hover { background: #f1ff9c; }
+.hero-wrap .hero-cta .btn-ghost { border-color: #fff; color: #fff; }
+.hero-wrap .hero-cta .btn-ghost:hover { background: #fff; color: var(--ink); }
+.hero-wrap .tiny { color: rgba(255, 255, 255, 0.8); }
+.hero-wrap .tiny a { color: #fff; }
+.hero-wrap .hero-search { background: rgba(255, 255, 255, 0.96); border-color: transparent; }
+
+/* ---------- booking on WhatsApp ---------- */
+.btn-wa { background: #1fa855; color: #fff; }
+.btn-wa:hover { background: #178c46; }
+.wa-box { gap: 12px; }
+.wa-product {
+  display: flex; align-items: center; gap: 12px; background: var(--bg);
+  border-radius: var(--radius-sm); padding: 10px;
+}
+.wa-product img, .wa-product .photo-fallback { width: 64px; height: 80px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
+.wa-product-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wa-product-info b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-actions { display: flex; flex-direction: column; gap: 8px; }
+.retail-note { background: var(--bg-soft); border-radius: 12px; padding: 8px 12px; color: var(--ink); }
+.studio-notice { margin-bottom: 18px; }
+.studio-notice a { text-decoration: underline; font-weight: 600; }
+
 /* ---------- AI recent chats & pins ---------- */
 .ai-history { display: flex; flex-direction: column; gap: 10px; }
 .ai-chat-row {
@@ -40,6 +79,15 @@
 
 /* ---------- AI prompt chips ---------- */
 .chat-prompts .chip { white-space: normal; text-align: left; }
+
+@media (max-width: 1000px) {
+  .hero-inner { min-height: 560px; padding-top: 52px; padding-bottom: 52px; }
+}
+
 @media (max-width: 700px) {
   .ai-chat-time { display: none; }
+  .hero-wrap { background-position: 68% center; }
+  .hero-wrap::before { background: linear-gradient(180deg, rgba(16, 12, 9, 0.78) 0%, rgba(16, 12, 9, 0.55) 46%, rgba(16, 12, 9, 0.78) 100%); }
+  .hero-inner { min-height: 540px; align-items: flex-end; padding-top: 40px; padding-bottom: 40px; }
+  .hero-wrap .hero-title { font-size: clamp(36px, 11vw, 52px); }
 }

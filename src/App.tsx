@@ -9,7 +9,6 @@ import { ListingPage } from "./pages/ListingPage";
 import { SearchPage } from "./pages/SearchPage";
 import { Assistant } from "./pages/Assistant";
 import { Inbox } from "./pages/Inbox";
-import { Bookings } from "./pages/Bookings";
 import { Studio } from "./pages/Studio";
 import { Profile } from "./pages/Profile";
 import { Admin } from "./pages/Admin";
@@ -44,7 +43,6 @@ export default function App() {
   else if (parts[0] === "search") page = <SearchPage />;
   else if (parts[0] === "ai") page = <Assistant />;
   else if (parts[0] === "inbox") page = <Inbox conversationId={parts[1] || ""} />;
-  else if (parts[0] === "bookings") page = <Bookings />;
   else if (parts[0] === "studio") page = <Studio />;
   else if (parts[0] === "profile") page = <Profile />;
   else if (parts[0] === "admin") page = <Admin />;
@@ -59,7 +57,6 @@ export default function App() {
           <nav className="nav-links" aria-label="Main">
             <a href="#/discover">Discover</a>
             <a href="#/browse">Browse</a>
-            <a href="#/bookings">Rentals</a>
             <a href="#/studio">Studio</a>
             <a href="#/ai">AI</a>
           </nav>
