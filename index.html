@@ -21,10 +21,12 @@
     <link rel="preconnect" href="https://zimshop-ai.onrender.com" />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -35,8 +37,19 @@
         "image": "https://zimshopai.co.zw/ZimShop.png"
       }
     </script>
+    <style>
+      #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#FAF6EF;transition:opacity .35s ease,visibility .35s ease}
+      #splash.hide{opacity:0;visibility:hidden;pointer-events:none}
+      #splash img{width:84px;height:84px;border-radius:50%;box-shadow:0 8px 28px rgba(27,20,16,.1)}
+      #splash span{font-family:"Fraunces",Georgia,serif;font-size:34px;font-weight:600;color:#1b1410;letter-spacing:-.01em}
+      #splash span em{font-style:italic;color:#C85D44}
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <img src="/favicon-192.png" alt="" width="84" height="84">
+      <span>ZimShop <em>AI</em></span>
+    </div>
     <div id="root">
       <main>
         <h1>ZimShop AI: rent clothes in Zimbabwe</h1>
