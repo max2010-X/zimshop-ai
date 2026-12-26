@@ -1,15 +1,12 @@
 /* ---------- brand logo ---------- */
 .brand-logo { width: 26px; height: 26px; border-radius: 50%; align-self: center; flex-shrink: 0; }
 
-/* ---------- landing hero with sneaker background photo ---------- */
+/* ---------- landing hero (clean, no background photo) ---------- */
 .hero-wrap {
   position: relative; overflow: hidden; color: #fff;
-  background: #1b1410 url("/hero-shox.webp") center 42% / cover no-repeat;
+  background: #1b1410;
 }
-.hero-wrap::before {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(16, 12, 9, 0.9) 0%, rgba(16, 12, 9, 0.74) 36%, rgba(16, 12, 9, 0.28) 66%, rgba(16, 12, 9, 0.04) 100%);
-}
+.hero-wrap::before { content: none; }
 .hero-inner { position: relative; z-index: 1; display: flex; align-items: center; min-height: 620px; padding-top: 68px; padding-bottom: 68px; }
 .hero-wrap .hero-copy { max-width: 600px; }
 .hero-wrap .eyebrow { color: var(--lime); }
@@ -23,6 +20,17 @@
 .hero-wrap .tiny { color: rgba(255, 255, 255, 0.8); }
 .hero-wrap .tiny a { color: #fff; }
 .hero-wrap .hero-search { background: rgba(255, 255, 255, 0.96); border-color: transparent; }
+
+/* ---------- profile tabs ---------- */
+.profile-tabs {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 20px;
+}
+.profile-tab {
+  border: 1.5px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.profile-tab:hover { border-color: var(--ink); }
+.profile-tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
 
 /* ---------- booking on WhatsApp ---------- */
 .btn-wa { background: #1fa855; color: #fff; }
@@ -86,8 +94,6 @@
 
 @media (max-width: 700px) {
   .ai-chat-time { display: none; }
-  .hero-wrap { background-position: 68% center; }
-  .hero-wrap::before { background: linear-gradient(180deg, rgba(16, 12, 9, 0.78) 0%, rgba(16, 12, 9, 0.55) 46%, rgba(16, 12, 9, 0.78) 100%); }
   .hero-inner { min-height: 540px; align-items: flex-end; padding-top: 40px; padding-bottom: 40px; }
   .hero-wrap .hero-title { font-size: clamp(36px, 11vw, 52px); }
 }
