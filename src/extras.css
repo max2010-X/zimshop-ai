@@ -88,3 +88,11 @@
   .hero-inner { min-height: 540px; align-items: flex-end; padding-top: 40px; padding-bottom: 40px; }
   .hero-wrap .hero-title { font-size: clamp(36px, 11vw, 52px); }
 }
+
+/* profile tabs fit phone */
+.profile-tabs { max-width: 100%; }
+@media (max-width: 700px) {
+  .profile-tabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 4px; }
+  .profile-tabs::-webkit-scrollbar { display: none; }
+  .profile-tab { flex: 0 0 auto; white-space: nowrap; }
+}

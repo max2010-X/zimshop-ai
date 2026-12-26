@@ -177,8 +177,9 @@ h3.display { font-size: 22px; }
 .hero-empty .display { font-size: 38px; color: var(--lime); }
 .hero-empty .btn { align-self: flex-start; }
 
-category-strip { display: flex; gap: 8px; overflow-x: auto; padding-top: 18px; padding-bottom: 6px; scrollbar-width: none; }
+category-strip { display: flex; gap: 8px; overflow-x: auto; padding-top: 18px; padding-bottom: 6px; scrollbar-width: none; max-width: 100%; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
 .category-strip::-webkit-scrollbar { display: none; }
+.category-strip .chip { flex: 0 0 auto; white-space: nowrap; }
 
 .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
 .link-more { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 14px; border-bottom: 1.5px solid var(--ink); padding-bottom: 2px; }
@@ -590,4 +591,20 @@ category-strip { display: flex; gap: 8px; overflow-x: auto; padding-top: 18px; p
   .chat-scroll { max-height: 52vh; }
   .msg { max-width: 100%; }
   .msg-listings { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ---- mobile fit: category + tabs bars ---- */
+.category-chips {
+  display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px;
+  scrollbar-width: none; flex-wrap: nowrap; -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+.category-chips::-webkit-scrollbar { display: none; }
+.category-chips .chip { flex: 0 0 auto; }
+@media (max-width: 700px) {
+  .profile-tabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .profile-tabs::-webkit-scrollbar { display: none; }
+  .profile-tabs .profile-tab { flex: 0 0 auto; }
+  .chips { flex-wrap: wrap; }
+  .hero-search { width: 100%; max-width: 100%; box-sizing: border-box; }
 }
