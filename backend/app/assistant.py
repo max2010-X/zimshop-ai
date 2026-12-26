@@ -1,12 +1,8 @@
-"""ZimShop AI chat endpoint.
+"""ZimShop AI rental assistant.
 
-POST /api/v1/chat streams the answer as Server-Sent Events.
-
-Each message is first checked by the shop router in shop.py: product search,
-the seller listing flow, my shop views and business help are answered from the
-real database. Anything else goes to the AI model with the ZimShop AI system
-prompt. When no AI provider is configured the endpoint says so instead of
-faking an answer.
+POST /api/v1/chat streams the answer as Server-Sent Events (delta, listings, done, error).
+The assistant knows the rental rules. Real search results are added to the model context,
+so the model never has to invent items, prices or availability.
 """
 from __future__ import annotations
 
@@ -17,21 +13,17 @@ import re
 import secrets
 from typing import Any, Iterator
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
-from . import shop
+from .accounts import require_account
 from .ai_fallbacks import cloudflare_reply, gemini_reply
-from .ai_providers import (
-    NOT_CONFIGURED,
-    SYSTEM_PROMPT,
-    _openai_stream,
-    ai_is_configured,
-    provider_config,
-)
-from .database import SessionLocal
+from .ai_providers import SYSTEM_PROMPT, _openai_stream, ai_is_configured, provider_config
+from .database import SessionLocal, get_session
 from .media_store import save_upload
+from .rental import _heuristic_search, listing_dict, query_listings
 
 router = APIRouter(tags=["assistant"])
 logger = logging.getLogger(__name__)
@@ -51,17 +43,8 @@ class ChatMessage(BaseModel):
     content: str
 
 
-class ListingState(BaseModel):
-    step: str = ""
-    data: dict[str, Any] = Field(default_factory=dict)
-
-
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=MAX_MESSAGES)
-    listing: ListingState | None = None
-    photo_url: str | None = Field(default=None, max_length=1000)
-    my_products: list[str] = Field(default_factory=list, max_length=40)
-    orders: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
 
 
 def clean_messages(messages: list[ChatMessage]) -> list[dict[str, str]]:
@@ -78,8 +61,7 @@ def _sse(event: str, data: dict) -> str:
     return f"data: {json.dumps({'type': event, **data})}\n\n"
 
 
-def _chunks(text: str, size: int = 160) -> Iterator[str]:
-    """Split text for a typing effect without breaking words."""
+def _chunks(text: str, size: int = 120) -> Iterator[str]:
     rest = text
     while rest:
         cut = rest[:size]
@@ -91,18 +73,89 @@ def _chunks(text: str, size: int = 160) -> Iterator[str]:
         rest = rest[len(cut):]
 
 
-def shop_stream(plan: dict[str, Any]) -> Iterator[str]:
-    for chunk in _chunks(str(plan.get("text") or "")):
-        yield _sse("delta", {"text": chunk})
-    if plan.get("products"):
-        yield _sse("products", {"products": plan["products"]})
-    yield _sse("done", {"provider": plan.get("provider") or "shop", "listing": plan.get("listing")})
+def find_listings(message: str) -> tuple[list[dict[str, Any]], str]:
+    with SessionLocal() as session:
+        filters, summary = _heuristic_search(message)
+        rows = query_listings(session, {**filters, "limit": 6})
+        if not rows:
+            words = [w for w in re.findall(r"[a-z]{3,}", message.casefold()) if w not in {
+                "what", "which", "where", "when", "does", "have", "with", "that", "this", "find", "show",
+                "need", "want", "please", "shop", "help", "rent", "rental", "renting", "about", "how",
+                "can", "you", "the", "and", "for", "from", "are", "there", "any", "outfit", "suggest",
+            }]
+            if words and ("category" in filters or "colour" in filters or "city" in filters or "suburb" in filters or "size" in filters or "max_price" in filters):
+                base = {key: value for key, value in filters.items() if key != "q"}
+                rows = query_listings(session, {**base, "limit": 6})
+            elif words:
+                rows = query_listings(session, {"q": " ".join(words[:4]), "limit": 6})
+        listings = [listing_dict(session, row, None) for row in rows]
+        return listings, summary
 
 
-def stream_answer(history: list[dict[str, str]]) -> Iterator[str]:
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}, *history]
+RULES_REPLY = (
+    "Here is how renting works on ZimShop AI:\n"
+    "1. The minimum rental is 3 days. Price = price per day x days.\n"
+    "2. You send a request with your dates. The owner approves or declines.\n"
+    "3. After approval you pay the rent and a refundable deposit by EcoCash or another listed method.\n"
+    "4. A person checks the payment. The booking is marked paid only after that.\n"
+    "5. Collect or receive the item, wear it, then return it. The owner checks it.\n"
+    "6. The deposit comes back after a good return. Both sides can leave a review.\n\n"
+    "Open Bookings to see your real booking status."
+)
+
+
+def rules_reply(message: str, listings: list[dict[str, Any]]) -> str:
+    low = message.casefold()
+    if any(word in low for word in ("deposit", "refund", "security")):
+        text = (
+            "The security deposit protects the owner. You pay it together with the rent before you receive the item. "
+            "When you return the item and the owner confirms it is fine, the deposit is refunded to you. "
+            "If there is damage or a late return, the deposit can be used to cover it."
+        )
+    elif any(word in low for word in ("return", "late", "damage")):
+        text = (
+            "Return the item on or before the end date in the booking. Open Bookings and tap Request return. "
+            "The owner checks the item and confirms the return. Late returns or damage can be charged from the deposit."
+        )
+    elif any(word in low for word in ("pay", "ecocash", "price", "cost", "fee")):
+        text = (
+            "You pay only after the owner approves your request. Send the rent and the refundable deposit using EcoCash, "
+            "OneMoney, InnBucks or bank transfer, then submit the payment reference in Bookings. "
+            "A person checks the payment before the booking is marked paid. ZimShop AI never confirms a payment for you."
+        )
+    elif any(word in low for word in ("verify", "identity", "id", "sign up", "account", "register")):
+        text = (
+            "Create a free account with your phone number. To rent, open Profile and send a photo of your government ID "
+            "and a selfie. Our team checks it. Your phone number and password are never shared with owners."
+        )
+    elif any(word in low for word in ("list", "lend", "earn", "owner", "sell")):
+        text = (
+            "To lend clothes, sign in and open Studio. Tap List an item, add up to 4 photos, a price per day and a deposit. "
+            "You choose collection or courier. When someone requests your item, you approve or decline it in Studio."
+        )
+    else:
+        text = RULES_REPLY
+    if listings:
+        lines = [f"- {item['title']} (${item['price_per_day']:.0f} a day, {item['city']})" for item in listings]
+        text += "\n\nReal items on ZimShop AI right now:\n" + "\n".join(lines)
+    return text
+
+
+def stream_answer(history: list[dict[str, str]], listings: list[dict[str, Any]]) -> Iterator[str]:
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    if listings:
+        context_lines = [
+            f"- {item['id']}: {item['title']}, ${item['price_per_day']:.0f} a day, deposit ${item['deposit_amount']:.0f}, "
+            f"{item['category']}, size {item['size'] or 'n/a'}, {item['colour']}, {item['city']} {item['suburb']}, "
+            f"owner {item['owner']['name']} ({item['owner']['kind_label']})"
+            for item in listings
+        ]
+        messages.append({
+            "role": "system",
+            "content": "Real listings from the ZimShop AI database for this message. Use only these items:\n" + "\n".join(context_lines),
+        })
+    messages.extend(history)
     last_error = ""
-
     for name, base_url, api_key, model in provider_config():
         if not api_key:
             continue
@@ -121,43 +174,19 @@ def stream_answer(history: list[dict[str, str]]) -> Iterator[str]:
             if sent_any:
                 yield _sse("error", {"detail": "The answer stopped early. Please try again."})
                 return
-
-    try:
-        text = cloudflare_reply(messages)
-    except Exception as exc:  # noqa: BLE001 - provider errors vary
-        logger.warning("Cloudflare AI failed: %s", exc)
-        text = None
-        last_error = "Cloudflare AI could not answer right now."
-    if text:
-        yield _sse("delta", {"text": text})
-        yield _sse("done", {"provider": "Cloudflare AI"})
-        return
-
-    try:
-        text = gemini_reply(history)
-    except Exception as exc:  # noqa: BLE001 - provider errors vary
-        logger.warning("Gemini failed: %s", exc)
-        text = None
-        last_error = "Gemini could not answer right now."
-    if text:
-        yield _sse("delta", {"text": text})
-        yield _sse("done", {"provider": "Gemini"})
-        return
-
-    if not ai_is_configured():
-        yield _sse("delta", {"text": shop.business_reply(history[-1]["content"])})
-        yield _sse("done", {"provider": "shop"})
-        return
-
-    yield _sse("error", {"detail": last_error or "The AI service is unavailable. Please try again."})
-
-
-def plan_turn(session, body: ChatRequest, message: str) -> dict[str, Any] | None:
-    try:
-        return shop.plan_turn(session, body, message)
-    except Exception:  # noqa: BLE001 - never break chat on a shop error
-        logger.exception("Shop routing failed")
-        return None
+    for name, helper in (("Cloudflare AI", cloudflare_reply), ("Gemini", gemini_reply)):
+        try:
+            text = helper(messages)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("%s failed: %s", name, exc)
+            text = None
+            last_error = f"{name} could not answer right now."
+        if text:
+            yield _sse("delta", {"text": text})
+            yield _sse("done", {"provider": name})
+            return
+    yield _sse("delta", {"text": rules_reply(history[-1]["content"], listings)})
+    yield _sse("done", {"provider": "rules"})
 
 
 @router.get("/api/v1/chat/status")
@@ -175,7 +204,8 @@ def chat_status() -> dict[str, str | bool]:
 
 
 @router.post("/api/v1/chat/photo", status_code=status.HTTP_201_CREATED)
-async def upload_chat_photo(image: UploadFile = File(...)) -> dict[str, str]:
+async def upload_chat_photo(image: UploadFile = File(...), request: Request = None, session: Session = Depends(get_session)) -> dict[str, str]:
+    require_account(request, session)
     image_type = IMAGE_TYPES.get(image.content_type or "")
     if image_type is None:
         raise HTTPException(status_code=415, detail="Upload a JPEG, PNG or WebP photo.")
@@ -185,7 +215,6 @@ async def upload_chat_photo(image: UploadFile = File(...)) -> dict[str, str]:
     extension, valid_signature = image_type
     if not valid_signature(contents):
         raise HTTPException(status_code=415, detail="The file is not a real image.")
-
     filename = f"{secrets.token_hex(16)}{extension}"
     return {"url": save_upload("chat", filename, contents, image.content_type)}
 
@@ -195,25 +224,16 @@ def chat(body: ChatRequest) -> StreamingResponse:
     history = clean_messages(body.messages)
     if not history:
         history = [{"role": "user", "content": "Hello"}]
-
     last_user = next((item["content"] for item in reversed(history) if item["role"] == "user"), "")
+    listings, _summary = find_listings(last_user)
 
-    stream: Iterator[str] | None = None
-    if re.sub(r"\s+", " ", last_user).strip():
-        with SessionLocal() as session:
-            plan = plan_turn(session, body, last_user)
-        if plan is not None:
-            stream = shop_stream(plan)
-
-    if stream is None:
-        stream = stream_answer(history)
+    def stream() -> Iterator[str]:
+        if listings:
+            yield _sse("listings", {"listings": listings})
+        yield from stream_answer(history, listings)
 
     return StreamingResponse(
-        stream,
+        stream(),
         media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
     )
