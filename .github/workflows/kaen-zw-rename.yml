@@ -1,0 +1,22 @@
+name: Apply Kaen Zw rename
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply archive
+        run: |
+          cat .github/brand-parts/part-*.b64 | base64 -d > /tmp/brand.tar.gz
+          tar -xzf /tmp/brand.tar.gz -C .
+          while IFS= read -r path; do
+            [ -n "$path" ] && git rm -q --ignore-unmatch -- "$path"
+          done < .github/brand-parts/delete-paths.txt
+          git config user.name "Kaen Zw"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Rename ZimShop AI to Kaen Zw"
+          git push
