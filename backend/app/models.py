@@ -1,11 +1,14 @@
 """All database tables. Importing this module registers them on Base.metadata."""
 from .models_accounts import AccountSession, MediaBlob, ShopAccount
 from .models_rental import (
-    Booking, Conversation, FeedDecision, Follow, Listing, Message, OwnerProfile, Payment,
-    RentalInterest, Review, Verification, WishlistItem,
+    AccountDetails, AccountStanding, ActivityLog, Appeal, BannedIdentity, Booking, Conversation,
+    FeedDecision, FlaggedListing, Follow, Listing, Message, Notification, OwnerProfile, Payment,
+    ProductFingerprint, RentalInterest, RentalQueueEntry, Report, Review, Verification, WishlistItem,
 )
 
 __all__ = [
-    "AccountSession", "Booking", "Conversation", "FeedDecision", "Follow", "Listing", "MediaBlob",
-    "Message", "OwnerProfile", "Payment", "Review", "ShopAccount", "Verification", "WishlistItem",
+    "AccountDetails", "AccountSession", "AccountStanding", "ActivityLog", "Appeal", "BannedIdentity",
+    "Booking", "Conversation", "FeedDecision", "FlaggedListing", "Follow", "Listing", "MediaBlob",
+    "Message", "Notification", "OwnerProfile", "Payment", "ProductFingerprint", "RentalInterest",
+    "RentalQueueEntry", "Report", "Review", "ShopAccount", "Verification", "WishlistItem",
 ]

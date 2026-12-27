@@ -13,7 +13,11 @@ from sqlalchemy.orm import Session
 from .accounts import MAX_PHOTOS, account_key, clean_url, current_account, owner_public, require_account
 from .ai_providers import ai_is_configured, complete_text
 from .database import get_session
-from .models import Booking, FeedDecision, Follow, Listing, Review, WishlistItem
+from .duplicates import (
+    build_fingerprint, duplicate_message, find_duplicate, flag_blocked_listing,
+    mark_fingerprint_deleted, save_fingerprint,
+)
+from .models import AccountStanding, Booking, FeedDecision, Follow, Listing, Review, ShopAccount, WishlistItem
 
 router = APIRouter(prefix="/api", tags=["rental"])
 
@@ -314,24 +318,54 @@ def _get_listing(session: Session, listing_id: str) -> Listing:
 
 @router.post("/listings", status_code=status.HTTP_201_CREATED)
 def create_listing(payload: ListingPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    from .safety import log_activity, require_not_restricted
+
     account = require_account(request, session)
-    row = Listing(owner_key=account_key(account))
+    key = account_key(account)
+    require_not_restricted(session, key)
+    row = Listing(owner_key=key)
     _apply_payload(row, payload)
+    # AI duplicate check runs over every stored product fingerprint before anything is published.
+    candidate = build_fingerprint(
+        row.title, row.description, row.category, row.brand, row.colour, row.size, row.condition, row.photos or [],
+    )
+    match = find_duplicate(session, candidate)
+    if match is not None:
+        flag_blocked_listing(session, key, payload.model_dump(), match)
+        log_activity(session, key, "duplicate_blocked", str(match.get("listing_id") or ""), f"{row.title} ~ {match.get('title')}")
+        session.commit()
+        raise HTTPException(status_code=409, detail=duplicate_message(match))
     session.add(row)
+    session.flush()
+    save_fingerprint(session, row, candidate)
+    log_activity(session, key, "listing_created", str(row.id), row.title)
     session.commit()
     session.refresh(row)
-    return {"listing": listing_dict(session, row, account_key(account))}
+    return {"listing": listing_dict(session, row, key)}
 
 
 @router.patch("/listings/{listing_id}")
 def update_listing(listing_id: str, payload: ListingPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    from .safety import require_not_restricted
+
     account = require_account(request, session)
+    key = account_key(account)
+    require_not_restricted(session, key)
     row = _get_listing(session, listing_id)
-    if row.owner_key != account_key(account):
+    if row.owner_key != key:
         raise HTTPException(status_code=403, detail="That listing belongs to another owner.")
     _apply_payload(row, payload)
+    candidate = build_fingerprint(
+        row.title, row.description, row.category, row.brand, row.colour, row.size, row.condition, row.photos or [],
+    )
+    match = find_duplicate(session, candidate, exclude_listing_id=row.id)
+    if match is not None:
+        flag_blocked_listing(session, key, payload.model_dump(), match)
+        session.commit()
+        raise HTTPException(status_code=409, detail=duplicate_message(match))
+    save_fingerprint(session, row, candidate)
     session.commit()
-    return {"listing": listing_dict(session, row, account_key(account))}
+    return {"listing": listing_dict(session, row, key)}
 
 
 @router.delete("/listings/{listing_id}")
@@ -347,6 +381,8 @@ def delete_listing(listing_id: str, request: Request, session: Session = Depends
     for model in (WishlistItem, FeedDecision):
         for item in session.scalars(select(model).where(model.listing_id == row.id)):
             session.delete(item)
+    # Keep the product fingerprint so deleting and re-uploading the same item stays blocked.
+    mark_fingerprint_deleted(session, row.id)
     session.delete(row)
     session.commit()
     return {"ok": True}

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Calendar, Heart, MapPin, MessageCircle, Phone, Share2, ShieldCheck, Truck } from "lucide-react";
+import { AlertTriangle, Calendar, Heart, MapPin, MessageCircle, Phone, Share2, ShieldCheck, Truck } from "lucide-react";
 import { api, photoUrl } from "../api";
 import { useAuth } from "../auth";
 import { shareItemWithPicture, telLink, waLink } from "../wa";
 import { Empty, ListingCard, Spinner, Stars, money } from "../ui";
-import type { Listing, Meta } from "../types";
+import { ReportBox } from "../report";
+import type { Availability, Listing, Meta, QueueEntry, Rental } from "../types";
 
 function iso(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -21,19 +22,45 @@ function absoluteUrl(url: string): string {
     return url;
   }
 }
+function weekday(isoDate: string): string {
+  return new Date(`${isoDate}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" });
+}
+
+type RequestResult = {
+  queued: boolean;
+  message: string;
+  booking?: Rental | null;
+  whatsapp_text?: string;
+  owner_whatsapp?: string;
+  queue_position?: number;
+  reserved_until?: string;
+};
+
+type QueueInfo = { waiting: number; my_position: number | null; is_owner: boolean; queue: QueueEntry[] };
 
 export function ListingPage({ id }: { id: string }) {
   const { account, openAuth } = useAuth();
   const [listing, setListing] = useState<Listing | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [related, setRelated] = useState<Listing[]>([]);
+  const [availability, setAvailability] = useState<Availability | null>(null);
+  const [queueInfo, setQueueInfo] = useState<QueueInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
   const [wished, setWished] = useState(false);
   const [following, setFollowing] = useState(false);
   const [start, setStart] = useState(() => addDays(new Date(), 1));
   const [end, setEnd] = useState(() => addDays(new Date(), 4));
+  const [datesTouched, setDatesTouched] = useState(false);
+  const [datesChecked, setDatesChecked] = useState(false);
+  const [delivery, setDelivery] = useState("collection");
+  const [address, setAddress] = useState("");
+  const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<RequestResult | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState("");
 
@@ -48,6 +75,7 @@ export function ListingPage({ id }: { id: string }) {
       setListing(data.listing);
       setWished(data.listing.wishlisted);
       setFollowing(data.listing.following);
+      setDelivery(data.listing.delivery === "postal" ? "postal" : "collection");
       if (metaRes) setMeta(metaRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load that item.");
@@ -60,7 +88,48 @@ export function ListingPage({ id }: { id: string }) {
     void load();
   }, [load]);
 
-  // "Complete the look": more items from the same category. Like other rental apps.
+  const loadAvailability = useCallback(async () => {
+    try {
+      const res = await api<{ availability: Availability }>(`/api/listings/${id}/availability?days=42`);
+      setAvailability(res.availability);
+    } catch {
+      /* the calendar hides when this fails */
+    }
+  }, [id]);
+
+  // If the first calendar load lands on reserved days, start from the next free day.
+  useEffect(() => {
+    if (datesChecked || datesTouched || !availability || availability.days.length === 0) return;
+    setDatesChecked(true);
+    const days = availability.days;
+    const busy = days.some((d) => d.date >= start && d.date < end && !d.available);
+    if (busy) {
+      const firstDay = days[0].date;
+      const free = availability.next_available >= firstDay ? availability.next_available : firstDay;
+      setStart(free);
+      setEnd(addDays(new Date(`${free}T12:00:00`), 3));
+    }
+  }, [availability, datesChecked, datesTouched, start, end]);
+
+  const loadQueue = useCallback(async () => {
+    if (!account) {
+      setQueueInfo(null);
+      return;
+    }
+    try {
+      const res = await api<QueueInfo>(`/api/listings/${id}/queue`);
+      setQueueInfo(res);
+    } catch {
+      setQueueInfo(null);
+    }
+  }, [account, id]);
+
+  useEffect(() => {
+    void loadAvailability();
+    void loadQueue();
+  }, [loadAvailability, loadQueue]);
+
+  // "Complete the look": more items from the same category.
   useEffect(() => {
     if (!listing) return;
     let live = true;
@@ -91,22 +160,20 @@ export function ListingPage({ id }: { id: string }) {
   const ownerPhone = (listing?.owner.whatsapp || meta?.whatsapp_number || "").trim();
   const callHref = telLink(ownerPhone);
 
-  const waText = useMemo(() => {
-    if (!listing) return "";
-    const parts = [
-      `Hi ${listing.owner.name}, I want to rent "${listing.title}" from ZimShop AI.`,
-      `${money(listing.price_per_day)} per day${listing.deposit_amount > 0 ? ` plus ${money(listing.deposit_amount)} refundable deposit` : ""}.`,
-      listing.size ? `Size: ${listing.size}` : "",
-      listing.colour ? `Colour: ${listing.colour}` : "",
-      `${listing.city}${listing.suburb ? `, ${listing.suburb}` : ""}`,
-      days > 0 ? `Dates: ${start} to ${end} (${days} day${days === 1 ? "" : "s"})` : "",
-      days > 0 ? `Estimate: ${money(total)}` : "",
-      days > 0 && days < 3 ? "I know the minimum rental is 3 days." : "",
-      `Advert link: ${advertLink}`,
-      photoLink ? `Photo: ${photoLink}` : "",
-    ];
-    return parts.filter(Boolean).join("\n");
-  }, [listing, days, start, end, total, advertLink, photoLink]);
+  const deliveryOptions = useMemo(() => {
+    if (!listing) return [] as { value: string; label: string }[];
+    if (listing.delivery === "collection") return [{ value: "collection", label: "Collection in person" }];
+    if (listing.delivery === "postal") return [{ value: "postal", label: "Courier delivery" }];
+    return [{ value: "collection", label: "Collection in person" }, { value: "postal", label: "Courier delivery" }];
+  }, [listing]);
+
+  function pickStart(date: string) {
+    setDatesTouched(true);
+    setStart(date);
+    const minEnd = addDays(new Date(`${date}T12:00:00`), 3);
+    if (!end || end <= date || end < minEnd) setEnd(minEnd);
+    setResult(null);
+  }
 
   async function toggleWish() {
     if (!account) return openAuth();
@@ -156,6 +223,38 @@ export function ListingPage({ id }: { id: string }) {
     }
   }
 
+  async function submitRequest(event: React.FormEvent) {
+    event.preventDefault();
+    if (!listing) return;
+    if (!account) return openAuth("login");
+    setFormError("");
+    setResult(null);
+    setSubmitting(true);
+    try {
+      const res = await api<RequestResult>("/api/rental-requests", {
+        body: {
+          listing_id: listing.id,
+          start_date: start,
+          end_date: end,
+          delivery_method: delivery,
+          delivery_address: delivery === "postal" ? address.trim() : "",
+          note: note.trim(),
+        },
+      });
+      setResult(res);
+      await Promise.all([loadAvailability(), loadQueue()]);
+      if (!res.queued && res.whatsapp_text) {
+        const link = waLink(res.owner_whatsapp || ownerPhone, res.whatsapp_text);
+        window.open(link, "_blank", "noreferrer");
+      }
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Could not send the rental request.");
+      await Promise.all([loadAvailability(), loadQueue()]);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (loading) return <div className="wrap"><Spinner /></div>;
   if (error || !listing) {
     return <div className="wrap"><Empty title="Item not found" text={error || "This listing may have been removed."}><a className="btn btn-dark" href="#/browse">Browse rentals</a></Empty></div>;
@@ -163,6 +262,9 @@ export function ListingPage({ id }: { id: string }) {
 
   const photos = listing.photos;
   const shareText = `${listing.title} — ${money(listing.price_per_day)}/day to rent on ZimShop AI. ${advertLink}${photoLink ? ` Photo: ${photoLink}` : ""}`;
+  const calendarDays = availability?.days.slice(0, 35) || [];
+  const verified = account?.verification?.status === "approved";
+  const resultWaLink = result?.whatsapp_text ? waLink(result.owner_whatsapp || ownerPhone, result.whatsapp_text) : "";
 
   return (
     <div className="wrap listing-page">
@@ -238,44 +340,145 @@ export function ListingPage({ id }: { id: string }) {
             <div className="row">
               <button className="btn btn-ghost btn-sm" onClick={() => void toggleFollow()}>{following ? "Following ✓" : "Follow owner"}</button>
               <button className="btn btn-ghost btn-sm" onClick={() => void messageOwner()} disabled={busy}><MessageCircle size={15} /> Inbox message</button>
+              <button className="btn btn-ghost btn-sm danger" onClick={() => setReportOpen((value) => !value)}><AlertTriangle size={15} /> Report</button>
             </div>
           )}
+          {reportOpen && account && !listing.is_owner && (
+            <ReportBox listingId={listing.id} title={`Report "${listing.title}"`} onCancel={() => setReportOpen(false)} />
+          )}
+
+          {/* Availability calendar */}
+          <div className="booking-box">
+            <div className="row between">
+              <h3 className="display"><Calendar size={18} /> Availability calendar</h3>
+              {availability && <span className="small muted">Next free day: {availability.next_available}{availability.queue_waiting > 0 ? ` · ${availability.queue_waiting} in queue` : ""}</span>}
+            </div>
+            {calendarDays.length > 0 ? (
+              <>
+                <div className="cal-legend small muted">
+                  <span><i className="cal-dot free" /> Free</span>
+                  <span><i className="cal-dot taken" /> Reserved</span>
+                </div>
+                <div className="calendar-grid" aria-label="Item availability calendar">
+                  {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => <span className="cal-head" key={name}>{name}</span>)}
+                  {Array.from({ length: (new Date(`${calendarDays[0].date}T12:00:00`).getDay() + 6) % 7 }).map((_, index) => <span key={`pad-${index}`} className="cal-pad" />)}
+                  {calendarDays.map((day) => {
+                    const selected = day.date === start || (day.date > start && day.date < end);
+                    const edge = day.date === start || day.date === end;
+                    return (
+                      <button
+                        type="button"
+                        key={day.date}
+                        className={`cal-day${day.available ? "" : " taken"}${selected ? " selected" : ""}${edge ? " edge" : ""}`}
+                        disabled={!day.available || listing.is_owner}
+                        onClick={() => pickStart(day.date)}
+                        title={day.available ? `Free on ${day.date}` : `Reserved on ${day.date}`}
+                      >
+                        <b>{Number(day.date.slice(8))}</b>
+                        <span>{weekday(day.date).slice(0, 1)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : <p className="small muted">Calendar is loading...</p>}
+            {queueInfo && queueInfo.waiting > 0 && (
+              <p className="small">
+                Waiting queue: <b>{queueInfo.waiting}</b> {queueInfo.my_position ? `· You are number ${queueInfo.my_position}` : ""}
+              </p>
+            )}
+            {queueInfo?.is_owner && queueInfo.queue.length > 0 && (
+              <div className="queue-mini">
+                {queueInfo.queue.map((entry) => (
+                  <div key={entry.id} className="small">#{entry.position} {entry.renter?.name || "Renter"} · {entry.start_date} to {entry.end_date} · {entry.status_label}</div>
+                ))}
+              </div>
+            )}
+          </div>
 
           {listing.is_owner ? (
-            <div className="notice">This is your listing. Manage it in <a href="#/studio">Studio</a>.</div>
+            <div className="notice">This is your listing. Manage it in <a href="#/studio">Studio</a>, and approve or decline requests in your <a href="#/dashboard">Dashboard</a>.</div>
           ) : (
-            <div className="booking-box wa-box">
-              <h3 className="display">Book on WhatsApp or phone</h3>
-              <div className="wa-product">
-                {photos[0] ? <img src={photoUrl(photos[0])} alt={listing.title} /> : <span className="photo-fallback">Item</span>}
-                <div className="wa-product-info">
-                  <b>{listing.title}</b>
-                  <span className="small">{money(listing.price_per_day)}/day{listing.deposit_amount > 0 ? ` · deposit ${money(listing.deposit_amount)}` : ""}</span>
-                  <span className="tiny muted">The advert link and this picture go into your message.</span>
-                </div>
-              </div>
+            <form className="booking-box wa-box" onSubmit={submitRequest}>
+              <h3 className="display">Request this rental</h3>
               <div className="two">
                 <label className="field">
-                  <span className="label"><Calendar size={14} /> From</span>
-                  <input className="input" type="date" value={start} min={iso(new Date())} onChange={(event) => setStart(event.target.value)} />
+                  <span className="label"><Calendar size={14} /> Collection date</span>
+                  <input className="input" type="date" value={start} min={iso(new Date())} onChange={(event) => pickStart(event.target.value)} required />
                 </label>
                 <label className="field">
-                  <span className="label"><Calendar size={14} /> Return</span>
-                  <input className="input" type="date" value={end} min={addDays(new Date(start || iso(new Date())), 1)} onChange={(event) => setEnd(event.target.value)} />
+                  <span className="label"><Calendar size={14} /> Return date</span>
+                  <input className="input" type="date" value={end} min={addDays(new Date(`${start || iso(new Date())}T12:00:00`), 1)} onChange={(event) => { setDatesTouched(true); setEnd(event.target.value); setResult(null); }} required />
                 </label>
               </div>
+              <div className="field">
+                <span className="label">Handover</span>
+                <div className="seg">
+                  {deliveryOptions.map((option) => (
+                    <button type="button" key={option.value} className={delivery === option.value ? "seg-btn active" : "seg-btn"} onClick={() => setDelivery(option.value)}>{option.label}</button>
+                  ))}
+                </div>
+              </div>
+              {delivery === "postal" && (
+                <label className="field">
+                  <span className="label">Delivery address (street, suburb, town, phone)</span>
+                  <input className="input" value={address} onChange={(event) => setAddress(event.target.value)} required maxLength={300} placeholder="e.g. 14 Samora Machel Ave, Harare, 0771 234 567" />
+                </label>
+              )}
+              <label className="field">
+                <span className="label">Additional instructions (optional)</span>
+                <textarea className="textarea" rows={2} value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} placeholder="Collection time, fit notes, return plan..." />
+              </label>
               {days > 0 && (
                 <div className="price-box">
                   <div><span>{money(listing.price_per_day)} × {days} day{days === 1 ? "" : "s"}</span><b>{money(subtotal)}</b></div>
                   <div><span>Refundable deposit</span><b>{money(listing.deposit_amount)}</b></div>
-                  <div className="total"><span>Estimate to agree with owner</span><b>{money(total)}</b></div>
-                  {days < 3 && <p className="error small">Minimum rental is 3 days. Agree a longer stay with the owner.</p>}
+                  <div className="total"><span>Estimated total</span><b>{money(total)}</b></div>
+                  {days < 3 && <p className="error small">Minimum rental is 3 days. Choose a later return date.</p>}
                 </div>
               )}
+              {!account && (
+                <div className="notice">
+                  <b>Sign in to send a rental request</b>
+                  <p className="small">You need an account with a verified identity to hold dates. <button type="button" className="link-btn" onClick={() => openAuth("login")}>Sign in</button> or <button type="button" className="link-btn" onClick={() => openAuth("register")}>create account</button>.</p>
+                </div>
+              )}
+              {account && !verified && (
+                <div className="notice">
+                  <b>Verify your identity first</b>
+                  <p className="small">Your identity check is {account.verification?.status?.replace("_", " ") || "pending"}. <a href="#/profile">Open Profile</a> to finish verification, then come back to request these dates.</p>
+                </div>
+              )}
+              {formError && <p className="error">{formError}</p>}
+              {result && (
+                result.queued ? (
+                  <div className="notice warn">
+                    <b>Item reserved for those dates</b>
+                    <p className="small">{result.message}</p>
+                    {result.queue_position && <p className="small">Your queue position: <b>#{result.queue_position}</b>{result.reserved_until ? ` · Item currently reserved until ${result.reserved_until}` : ""}. We will notify you when it is free.</p>}
+                    <a className="btn btn-ghost btn-sm" href="#/dashboard">Open Dashboard</a>
+                  </div>
+                ) : (
+                  <div className="notice success">
+                    <b>Rental request {result.booking?.ref} submitted</b>
+                    <p className="small">{result.message}</p>
+                    {result.whatsapp_text && (
+                      <>
+                        <pre className="wa-preview">{result.whatsapp_text}</pre>
+                        <div className="row">
+                          <a className="btn btn-wa btn-sm" href={resultWaLink} target="_blank" rel="noreferrer"><MessageCircle size={15} /> Open WhatsApp with request details</a>
+                          {callHref && <a className="btn btn-ghost btn-sm" href={callHref}><Phone size={15} /> Call {listing.owner.name}</a>}
+                          <a className="btn btn-ghost btn-sm" href="#/dashboard">View in Dashboard</a>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )
+              )}
               <div className="wa-actions">
-                <a className="btn btn-wa full" href={waLink(ownerPhone, waText)} target="_blank" rel="noreferrer">
-                  <MessageCircle size={17} /> Book on WhatsApp
-                </a>
+                <button className="btn btn-dark full" disabled={submitting || days < 3}>
+                  <Calendar size={17} /> {submitting ? "Sending request..." : "Submit rental request"}
+                </button>
                 {callHref && (
                   <a className="btn btn-ghost full" href={callHref}>
                     <Phone size={16} /> Call {listing.owner.name}
@@ -286,13 +489,10 @@ export function ListingPage({ id }: { id: string }) {
                 </button>
               </div>
               {shared && <p className="success-text">{shared}</p>}
-              {!ownerPhone && (
-                <p className="tiny muted">This owner has not added a WhatsApp number yet. The WhatsApp button opens WhatsApp so you can choose a contact, or send them an Inbox message.</p>
-              )}
               <p className="tiny muted">
-                Bookings and payments are agreed directly with the owner on WhatsApp or by phone. Do not send money before you are sure the item and the owner are real. ZimShop AI does not take payments.
+                Your request holds the dates while the owner reviews it. The first valid request gets priority. If the dates are taken, you join the waiting queue automatically. ZimShop AI does not take online payments: agree rent and deposit directly with the owner. Never send money before you are sure the item and the owner are real.
               </p>
-            </div>
+            </form>
           )}
         </div>
       </div>

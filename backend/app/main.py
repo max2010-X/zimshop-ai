@@ -29,6 +29,8 @@ from .media_store import read_upload
 from .messages import router as messages_router
 from .people import router as people_router
 from .rental import router as rental_router
+from .safety import router as safety_router
+from .scheduling import router as scheduling_router
 from .uploads_api import router as uploads_router
 
 production_mode = os.getenv("APP_ENV", "production").strip().casefold() == "production"
@@ -62,6 +64,8 @@ app.add_middleware(
 app.include_router(accounts_router)
 app.include_router(uploads_router)
 app.include_router(rental_router)
+app.include_router(scheduling_router)
+app.include_router(safety_router)
 app.include_router(bookings_router)
 app.include_router(messages_router)
 app.include_router(people_router)

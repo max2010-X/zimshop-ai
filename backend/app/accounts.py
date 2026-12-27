@@ -5,6 +5,7 @@ clothes and lend clothes. The browser keeps the sign-in token.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import re
@@ -19,9 +20,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .database import get_session
+from .media_store import save_upload
 from .models import (
-    AccountSession, Booking, Conversation, FeedDecision, Follow, Listing, Message, OwnerProfile,
-    Payment, RentalInterest, Review, ShopAccount, Verification, WishlistItem,
+    AccountDetails, AccountSession, AccountStanding, Appeal, BannedIdentity, Booking, Conversation,
+    FeedDecision, Follow, Listing, Message, Notification, OwnerProfile, Payment, ProductFingerprint,
+    RentalInterest, RentalQueueEntry, Review, ShopAccount, Verification, WishlistItem,
 )
 
 router = APIRouter(prefix="/api", tags=["accounts"])
@@ -30,6 +33,13 @@ SESSION_DAYS = 365
 ACCOUNT_TYPES = {"individual", "boutique", "retailer"}
 KIND_LABELS = {"individual": "Individual lender", "boutique": "Boutique", "retailer": "Retailer"}
 MAX_PHOTOS = 4
+ID_TYPES = {
+    "national_id": "National ID",
+    "passport": "Passport",
+    "student_id": "Student ID",
+    "selfie": "Selfie verification",
+}
+MAX_DATA_URL = 6 * 1024 * 1024
 
 
 class RegisterPayload(BaseModel):
@@ -37,6 +47,15 @@ class RegisterPayload(BaseModel):
     password: str = Field(min_length=6, max_length=128)
     name: str = Field(min_length=1, max_length=120)
     account_type: str = Field(default="individual", max_length=20)
+    # Required at registration: full name, email, home address, profile photo and identity check.
+    full_name: str = Field(default="", max_length=140)
+    email: str = Field(default="", max_length=200)
+    residential_address: str = Field(default="", max_length=300)
+    profile_photo_data: str = Field(default="", max_length=MAX_DATA_URL)
+    id_type: str = Field(default="national_id", max_length=24)
+    id_number: str = Field(default="", max_length=40)
+    id_photo_data: str = Field(default="", max_length=MAX_DATA_URL)
+    selfie_data: str = Field(default="", max_length=MAX_DATA_URL)
 
 
 class LoginPayload(BaseModel):
@@ -49,6 +68,8 @@ class AccountPatch(BaseModel):
     account_type: str | None = Field(default=None, max_length=20)
     avatar_url: str | None = Field(default=None, max_length=1000)
     bio: str | None = Field(default=None, max_length=400)
+    email: str | None = Field(default=None, max_length=200)
+    residential_address: str | None = Field(default=None, max_length=300)
 
 
 class ProfilePayload(BaseModel):
@@ -135,6 +156,11 @@ def require_account(request: Request, session: Session) -> ShopAccount:
     account = current_account(request, session)
     if account is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in first. Tap Profile, then sign in.")
+    from .safety import standing_block
+
+    block = standing_block(session, account_key(account))
+    if block:
+        raise HTTPException(status_code=403, detail=block)
     return account
 
 
@@ -150,6 +176,39 @@ def clean_url(url: str | None, label: str = "photo") -> str | None:
     if not (value.startswith("/uploads/") or value.startswith("https://")):
         raise HTTPException(status_code=422, detail=f"Upload the {label} first.")
     return value
+
+
+def clean_email(value: str | None) -> str:
+    email = (value or "").strip().lower()
+    if not email or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$", email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address, like you@gmail.com.")
+    return email[:200]
+
+
+def id_hash_for(id_type: str, id_number: str) -> str | None:
+    digits = re.sub(r"[^a-z0-9]", "", (id_number or "").casefold())
+    if not digits:
+        return None
+    return hashlib.sha256(f"{id_type}:{digits}".encode("utf-8")).hexdigest()
+
+
+def save_data_url(data: str, folder: str, label: str) -> str:
+    """Store a registration photo sent as a base64 data URL. JPEG, PNG or WebP up to 5 MB."""
+    value = (data or "").strip()
+    match = re.match(r"^data:(image/(?:jpeg|jpg|png|webp));base64,(.+)$", value, re.DOTALL)
+    if not match:
+        raise HTTPException(status_code=422, detail=f"Add a clear {label} photo (JPEG, PNG or WebP).")
+    mime = match.group(1).replace("jpg", "jpeg")
+    try:
+        raw = base64.b64decode(match.group(2), validate=True)
+    except Exception:
+        raise HTTPException(status_code=422, detail=f"The {label} photo is not valid. Try another photo.")
+    if not raw:
+        raise HTTPException(status_code=422, detail=f"The {label} photo is empty.")
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"The {label} photo must be 5 MB or smaller.")
+    ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[mime]
+    return save_upload(folder, f"{secrets.token_hex(16)}{ext}", raw, mime)
 
 
 def _start_session(session: Session, account: ShopAccount) -> str:
@@ -245,9 +304,32 @@ def account_dict(account: ShopAccount, session: Session | None = None) -> dict[s
         "account_type": clean_kind(account.account_type),
         "avatar_url": account.avatar_url,
         "bio": account.bio or "",
+        "email": "",
+        "residential_address": "",
+        "verification": {"status": "not_submitted", "note": "", "id_type": "", "id_last4": ""},
+        "standing": {"status": "active", "reason": "", "until": ""},
     }
     if session is not None:
+        key = account_key(account)
         data["profile"] = profile_dict(session, account)
+        details = session.get(AccountDetails, key)
+        if details is not None:
+            data["email"] = details.email or ""
+            data["residential_address"] = details.residential_address or ""
+        verification = session.get(Verification, key)
+        if verification is not None:
+            data["verification"] = {
+                "status": verification.status, "note": verification.note,
+                "id_type": details.id_type if details else "", "id_last4": verification.id_last4,
+            }
+        from .safety import get_standing, standing_status
+
+        standing = get_standing(session, key)
+        data["standing"] = {
+            "status": standing_status(session, key),
+            "reason": standing.reason if standing else "",
+            "until": standing.until.isoformat() if standing and standing.until else "",
+        }
     return data
 
 
@@ -256,21 +338,67 @@ def register(payload: RegisterPayload, session: Session = Depends(get_session)) 
     phone = normalize_phone(payload.phone)
     if len(phone) < 9:
         raise HTTPException(status_code=422, detail="Type a full phone number, like 0771 234 567.")
+    full_name = re.sub(r"\s+", " ", payload.full_name or payload.name or "").strip()
+    if len(full_name) < 3:
+        raise HTTPException(status_code=422, detail="Type your full name as it appears on your ID.")
+    email = clean_email(payload.email)
+    address = re.sub(r"\s+", " ", payload.residential_address or "").strip()
+    if len(address) < 5:
+        raise HTTPException(status_code=422, detail="Type your current residential address, including the town.")
+    id_type = (payload.id_type or "").strip().casefold()
+    if id_type not in ID_TYPES:
+        raise HTTPException(status_code=422, detail="Choose National ID, Passport, Student ID or Selfie verification.")
+    id_number = (payload.id_number or "").strip()
+    if id_type != "selfie" and len(re.sub(r"[^a-zA-Z0-9]", "", id_number)) < 4:
+        raise HTTPException(status_code=422, detail="Type the number on your ID document.")
+    if id_type != "selfie" and not payload.id_photo_data.strip():
+        raise HTTPException(status_code=422, detail="Add a photo of your ID document.")
+    if not payload.selfie_data.strip():
+        raise HTTPException(status_code=422, detail="Add a clear selfie photo.")
+    if not payload.profile_photo_data.strip():
+        raise HTTPException(status_code=422, detail="Add a profile photograph.")
     if session.scalar(select(ShopAccount).where(ShopAccount.phone == phone)) is not None:
         raise HTTPException(status_code=409, detail="That phone already has an account. Log in instead.")
+    if session.scalar(select(AccountDetails).where(AccountDetails.email == email)) is not None:
+        raise HTTPException(status_code=409, detail="That email already has an account. Log in instead.")
+    id_hash = id_hash_for(id_type, id_number) if id_type != "selfie" else None
+    if id_hash and session.scalar(select(AccountDetails).where(AccountDetails.id_hash == id_hash)) is not None:
+        raise HTTPException(status_code=409, detail="That ID document is already used by another account. One person, one account.")
+    from .safety import identity_is_banned, log_activity
+
+    if identity_is_banned(session, phone, email, id_hash):
+        raise HTTPException(status_code=403, detail="This person cannot create a new account because a linked account was banned. Send an appeal from the sign-in form.")
+
+    profile_photo = save_data_url(payload.profile_photo_data, "avatars", "profile")
+    id_photo = save_data_url(payload.id_photo_data, "ids", "ID document") if id_type != "selfie" and payload.id_photo_data.strip() else ""
+    selfie = save_data_url(payload.selfie_data, "selfies", "selfie")
+
     kind = clean_kind(payload.account_type)
     account = ShopAccount(
         phone=phone,
-        name=payload.name.strip() or "ZimShop user",
+        name=full_name[:120],
         role="seller" if kind != "individual" else "buyer",
         account_type=kind,
+        avatar_url=profile_photo,
         password_hash=hash_password(payload.password),
     )
     session.add(account)
+    session.flush()
+    key = account_key(account)
+    profile_row(session, key).kind = kind
+    session.add(AccountDetails(
+        account_key=key, email=email, residential_address=address[:300],
+        profile_photo_url=profile_photo, id_type=id_type, id_hash=id_hash,
+    ))
+    digits = re.sub(r"[^a-zA-Z0-9]", "", id_number)
+    session.add(Verification(
+        owner_key=key, status="pending", full_name=full_name[:140],
+        id_last4=digits[-4:] if id_type != "selfie" else "", id_photo_url=id_photo, selfie_url=selfie,
+        note=f"Submitted at registration with {ID_TYPES[id_type]}.",
+    ))
+    log_activity(session, key, "account_registered", key, f"Verification method: {ID_TYPES[id_type]}")
     session.commit()
     session.refresh(account)
-    profile_row(session, account_key(account)).kind = kind
-    session.commit()
     token = _start_session(session, account)
     return {"token": token, "account": account_dict(account, session)}
 
@@ -281,6 +409,11 @@ def login(payload: LoginPayload, session: Session = Depends(get_session)) -> dic
     account = session.scalar(select(ShopAccount).where(ShopAccount.phone == phone))
     if account is None or not verify_password(payload.password, account.password_hash):
         raise HTTPException(status_code=401, detail="That phone and password do not match.")
+    from .safety import standing_block
+
+    block = standing_block(session, account_key(account))
+    if block:
+        raise HTTPException(status_code=403, detail=block)
     token = _start_session(session, account)
     return {"token": token, "account": account_dict(account, session)}
 
@@ -307,6 +440,22 @@ def update_me(payload: AccountPatch, request: Request, session: Session = Depend
         account.account_type = kind
         account.role = "seller" if kind != "individual" else "buyer"
         profile_row(session, account_key(account)).kind = kind
+    key = account_key(account)
+    details = session.get(AccountDetails, key)
+    if (payload.email is not None or payload.residential_address is not None or payload.avatar_url is not None) and details is None:
+        details = AccountDetails(account_key=key)
+        session.add(details)
+    if details is not None:
+        if payload.email is not None and payload.email.strip():
+            email = clean_email(payload.email)
+            other = session.scalar(select(AccountDetails).where(AccountDetails.email == email))
+            if other is not None and other.account_key != key:
+                raise HTTPException(status_code=409, detail="That email is used by another account.")
+            details.email = email
+        if payload.residential_address is not None and payload.residential_address.strip():
+            details.residential_address = payload.residential_address.strip()[:300]
+        if payload.avatar_url is not None:
+            details.profile_photo_url = account.avatar_url or ""
     session.commit()
     return {"account": account_dict(account, session)}
 
@@ -350,9 +499,13 @@ def delete_account(payload: DeletePayload, request: Request, session: Session = 
             for row in session.scalars(select(model).where(model.listing_id == listing.id)):
                 session.delete(row)
         session.delete(listing)
-    for model in (Verification, OwnerProfile):
+    for model in (Verification, OwnerProfile, AccountDetails):
         row = session.get(model, key)
         if row is not None:
+            session.delete(row)
+    for model, field in ((Notification, Notification.account_key), (RentalQueueEntry, RentalQueueEntry.renter_key),
+                         (AccountStanding, AccountStanding.account_key)):
+        for row in session.scalars(select(model).where(field == key)):
             session.delete(row)
     for row in session.scalars(select(RentalInterest).where(RentalInterest.owner_key == key)):
         session.delete(row)
@@ -361,6 +514,11 @@ def delete_account(payload: DeletePayload, request: Request, session: Session = 
     session.delete(account)
     session.commit()
     return {"ok": True}
+
+
+@router.get("/auth/registration-options")
+def registration_options() -> dict[str, Any]:
+    return {"id_types": [{"value": key, "label": label} for key, label in ID_TYPES.items()]}
 
 
 @router.get("/profile")

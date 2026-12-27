@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import { Empty, ListingCard, Spinner } from "../ui";
 import type { Listing, Meta, Owner } from "../types";
 
-type Verification = { status: string; full_name: string; id_last4: string; note: string } | null;
+type Verification = { status: string; full_name: string; id_last4: string; note: string; id_type?: string } | null;
 
 const INTERESTS = [
   "Wedding guest", "Party and night out", "Workwear", "Church", "Graduation", "Traditional wear",
@@ -24,6 +24,9 @@ export function Profile() {
   const [city, setCity] = useState("");
   const [suburb, setSuburb] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
+  const [email, setEmail] = useState("");
+  const [residentialAddress, setResidentialAddress] = useState("");
+  const [idType, setIdType] = useState("national_id");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -53,6 +56,9 @@ export function Profile() {
     setCity(account.profile?.city || "");
     setSuburb(account.profile?.suburb || "");
     setWhatsapp(account.profile?.whatsapp || "");
+    setEmail(account.email || "");
+    setResidentialAddress(account.residential_address || "");
+    if (account.verification?.id_type) setIdType(account.verification.id_type);
   }, [account]);
 
   const loadExtras = useCallback(async () => {
@@ -84,7 +90,7 @@ export function Profile() {
     setError("");
     setMessage("");
     try {
-      await api("/api/auth/me", { method: "PATCH", body: { name: name.trim(), account_type: kind, bio, avatar_url: avatarUrl } });
+      await api("/api/auth/me", { method: "PATCH", body: { name: name.trim(), account_type: kind, bio, avatar_url: avatarUrl, email: email.trim(), residential_address: residentialAddress.trim() } });
       await api("/api/profile", { method: "PUT", body: { kind, city, suburb, whatsapp, bio, interests } });
       await refresh();
       setMessage("Profile saved.");
@@ -126,13 +132,13 @@ export function Profile() {
   async function submitVerification(event: React.FormEvent) {
     event.preventDefault();
     setVerError("");
-    if (!idPhoto || !selfie) {
-      setVerError("Upload both the ID photo and a selfie.");
+    if (!selfie || (idType !== "selfie" && !idPhoto)) {
+      setVerError(idType === "selfie" ? "Upload a clear selfie." : "Upload both the ID photo and a selfie.");
       return;
     }
     setVerBusy(true);
     try {
-      await api("/api/verification", { body: { full_name: fullName, id_number: idNumber, id_photo_url: idPhoto, selfie_url: selfie } });
+      await api("/api/verification", { body: { full_name: fullName, id_type: idType, id_number: idNumber, id_photo_url: idPhoto, selfie_url: selfie } });
       const data = await api<{ verification: Verification }>("/api/verification");
       setVerification(data.verification);
       setIdNumber("");
@@ -163,8 +169,11 @@ export function Profile() {
       <div className="page-head row between wrap-row">
         <div>
           <span className="eyebrow">Profile</span>
-          <h1 className="display">{account.name}</h1>
+          <h1 className="display">{account.name} {account.verification?.status === "approved" && <span className="verified">✓ Verified</span>}</h1>
           <p className="muted">{account.phone} · {account.profile?.city || "Zimbabwe"}</p>
+          {account.standing && account.standing.status !== "active" && (
+            <p className="error">Account status: {account.standing.status}. {account.standing.reason}</p>
+          )}
         </div>
         <div className="row">
           <a className="btn btn-ghost" href={`#/owner/${account.key}`}>View public page</a>
@@ -194,6 +203,16 @@ export function Profile() {
               <span className="label">Name or shop name</span>
               <input className="input" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} />
             </label>
+            <div className="two">
+              <label className="field">
+                <span className="label">Email address</span>
+                <input className="input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={200} placeholder="you@gmail.com" />
+              </label>
+              <label className="field">
+                <span className="label">Current residential address</span>
+                <input className="input" value={residentialAddress} onChange={(event) => setResidentialAddress(event.target.value)} maxLength={300} placeholder="House number, street, suburb, town" />
+              </label>
+            </div>
             <div className="field">
               <span className="label">You lend as</span>
               <div className="seg">
@@ -257,19 +276,31 @@ export function Profile() {
             <>
               <p className="small muted">Verify with your government ID and a selfie before you rent. {verification?.status === "rejected" && verification.note ? `Last check: ${verification.note}` : ""}</p>
               <form className="stack" onSubmit={submitVerification}>
+                <div className="field">
+                  <span className="label">Verification method</span>
+                  <div className="seg">
+                    {[["national_id", "National ID"], ["passport", "Passport"], ["student_id", "Student ID"], ["selfie", "Selfie verification"]].map(([value, label]) => (
+                      <button type="button" key={value} className={idType === value ? "seg-btn active" : "seg-btn"} onClick={() => setIdType(value)}>{label}</button>
+                    ))}
+                  </div>
+                </div>
                 <label className="field">
                   <span className="label">Full name as on your ID</span>
                   <input className="input" value={fullName} onChange={(event) => setFullName(event.target.value)} required minLength={3} maxLength={140} />
                 </label>
-                <label className="field">
-                  <span className="label">ID number</span>
-                  <input className="input" value={idNumber} onChange={(event) => setIdNumber(event.target.value)} required minLength={4} maxLength={40} placeholder="e.g. 63-1234567X70" />
-                </label>
-                <div className="two">
-                  <label className="upload-box">
-                    {idPhoto ? <img src={photoUrl(idPhoto)} alt="ID preview" /> : <><Upload size={18} /><span>Photo of your government ID</span></>}
-                    <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadDoc(file, "id"); }} />
+                {idType !== "selfie" && (
+                  <label className="field">
+                    <span className="label">ID document number</span>
+                    <input className="input" value={idNumber} onChange={(event) => setIdNumber(event.target.value)} required minLength={4} maxLength={40} placeholder="e.g. 63-1234567X70" />
                   </label>
+                )}
+                <div className="two">
+                  {idType !== "selfie" && (
+                    <label className="upload-box">
+                      {idPhoto ? <img src={photoUrl(idPhoto)} alt="ID preview" /> : <><Upload size={18} /><span>Photo of your government ID</span></>}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadDoc(file, "id"); }} />
+                    </label>
+                  )}
                   <label className="upload-box">
                     {selfie ? <img src={photoUrl(selfie)} alt="Selfie preview" /> : <><Upload size={18} /><span>Clear selfie photo</span></>}
                     <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadDoc(file, "selfie"); }} />
@@ -317,7 +348,7 @@ export function Profile() {
         </section>
       )}
 
-      <p className="tiny muted center">Your ZimShop AI account is free. Bookings and payments happen directly with the owner on WhatsApp or by phone. Never send money before you are sure.</p>
+      <p className="tiny muted center">Your ZimShop AI account is free. Rental requests are sent from the item page. ZimShop AI does not take online payments: agree rent and deposit directly with the owner and never send money before you are sure.</p>
     </div>
   );
 }

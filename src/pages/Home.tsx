@@ -6,11 +6,11 @@ import type { Listing, Meta } from "../types";
 
 const STEPS = [
   { n: "01", t: "Discover", d: "Swipe outfits near you or search in plain words." },
-  { n: "02", t: "Tap WhatsApp or call", d: "Every item has a WhatsApp and phone button for the owner." },
-  { n: "03", t: "Agree dates and price", d: "Your message carries the advert link and photo. Agree the days, rent and deposit." },
-  { n: "04", t: "Pay the owner safely", d: "Pay as agreed with the owner. Never send money before you are sure." },
-  { n: "05", t: "Wear it", d: "Collect in person or get it delivered." },
-  { n: "06", t: "Return and get deposit back", d: "Return it on time, the owner checks it, and the deposit comes back." },
+  { n: "02", t: "Pick your dates", d: "Every item has its own calendar. Choose collection and return dates (3 days minimum)." },
+  { n: "03", t: "Send a rental request", d: "The first valid request holds the dates. If they are taken, you join the waiting queue." },
+  { n: "04", t: "Owner approves", d: "Approve or decline in the Dashboard. A WhatsApp message with the request details opens for you." },
+  { n: "05", t: "Wear it", d: "Collect in person or get it delivered. Pay and deposit are agreed directly with the owner." },
+  { n: "06", t: "Return and review", d: "Mark the item as returned, the owner confirms, and the deposit comes back." },
 ];
 
 export function Home() {
@@ -57,7 +57,7 @@ export function Home() {
             <h1 className="display hero-title">Rent the look.<br /><em>Return the love.</em></h1>
             <p className="hero-sub">
               Dresses, suits, traditional wear, shoes and bags from boutiques and people near you.
-              Book on WhatsApp or call the owner. Wear it for the day, then send it back.
+              Pick your dates, send a rental request, and the owner approves it. Wear it for the day, then send it back.
               Or lend your own wardrobe and earn in USD.
             </p>
             <div className="hero-cta">
@@ -153,7 +153,7 @@ export function Home() {
           <div>
             <span className="eyebrow light">For boutiques, shops and wardrobes</span>
             <h2 className="display">Your clothes can pay you back.</h2>
-            <p>List a piece in under two minutes with up to four photos. You set the daily price, the deposit and how renters get it. Renters message or call you on WhatsApp to book.</p>
+            <p>List a piece in under two minutes with up to four photos. You set the daily price, the deposit and how renters get it. Approve requests and track returns in your Dashboard.</p>
           </div>
           <a className="btn btn-accent" href="#/studio">Open Studio <ArrowRight size={17} /></a>
         </div>

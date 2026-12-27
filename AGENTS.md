@@ -1,19 +1,22 @@
 # Maintenance rules
 
 - ZimShop AI is a clothing rental marketplace for Zimbabwe in the style of By Rotation. The name stays ZimShop AI.
-- The website is one page. Hash routes: `#/` Home, `#/discover` swipe deck, `#/browse` filters, `#/listing/{id}`, `#/search` AI search, `#/ai` assistant, `#/inbox` chats, `#/studio` lender dashboard, `#/profile`, `#/owner/{key}`, `#/admin` staff ID checks.
+- The website is one page. Hash routes: `#/` Home, `#/discover` swipe deck, `#/browse` filters, `#/listing/{id}`, `#/search` AI search, `#/ai` assistant, `#/inbox` chats, `#/studio` listing manager, `#/dashboard` user dashboard (rentals, requests, lending, history, notifications, reports), `#/profile`, `#/owner/{key}`, `#/admin` admin dashboard.
 - The bottom navigation on phones is Home, Discover, AI in the middle, Inbox and Profile.
-- Orders and bookings happen on WhatsApp or by phone, directly between the renter and the owner. The listing page has no in-app booking form and there is no Bookings page. Never add a fake payment or fake booking status. Never claim ZimShop AI takes payments.
+- Rental requests, owner approval, handover, returns, extensions, disputes and the waiting queue are real in-app features (see `backend/app/scheduling.py`, `src/pages/Dashboard.tsx`, `ListingPage.tsx`). Overlapping bookings for one item are never allowed. After a request is submitted the frontend opens WhatsApp with the formatted request details. ZimShop AI never takes online payments; never add fake payment confirmations or claim ZimShop AI takes payments.
+- Every new or edited listing must pass AI duplicate detection (`backend/app/duplicates.py`, called from `rental.py`) before it is saved. Product fingerprints stay in the database after a listing is deleted. Do not weaken the rule so that different products in the same category are allowed while renamed, re-photographed or re-uploaded copies are blocked.
+- Registration requires full name, email, home address, profile photo and an identity check (`national_id`, `passport`, `student_id` or `selfie`). Duplicate phone, email and ID hash are rejected; banned identities are stored in `BannedIdentity`. Accounts live in `shop_accounts`; extra private registration details live in `AccountDetails`; standing lives in `AccountStanding`.
+- User reports (`Report`), appeals (`Appeal`), notifications (`Notification`) and the queue (`RentalQueueEntry`) are the tables behind the dashboard and admin pages. Admin routes stay behind `X-Admin-Key`.
 - The landing hero (`Home.tsx`) uses a background photo of a pair of Nike Shox held in mid air (`public/hero-shox.webp`) with no floating photo cards.
-- The "Book on WhatsApp" message always includes the advert link (`#/listing/{id}`) and the product photo link. "Share advert with picture" uses the phone share sheet with the photo file when the browser supports it.
+- The formatted rental request message always includes the request reference, dates, days, rent, deposit, advert link (`#/listing/{id}`) and product photo link. "Share advert with picture" uses the phone share sheet with the photo file when the browser supports it.
 - The owner's WhatsApp / phone number comes from Profile (`owner.whatsapp`). When an owner has no number, the WhatsApp button opens WhatsApp so the renter can pick a contact.
 - Listing photos are limited to 4 and uploaded through `/api/uploads/photo`. Photos live in `media_blobs` and are served at `/uploads`.
 - Accounts live in `shop_accounts`; public lender details live in `rental_owner_profiles`. Account kinds are `individual`, `boutique` and `retailer`. One account can rent and lend.
-- The assistant system prompt lives in `backend/app/ai_providers.py`. The assistant must never confirm payments, change bookings, invent stock or claim an action happened. It tells users to book on WhatsApp or by phone. Real listings are added to its context in `backend/app/assistant.py`.
+- The assistant system prompt lives in `backend/app/ai_providers.py`. The assistant must never confirm payments, change bookings, invent stock or claim an action happened. It explains the rental request flow, identity checks and waiting queue. Real listings are added to its context in `backend/app/assistant.py`.
 - Chat requests go to `POST /api/v1/chat` and stream Server-Sent Events. Keep the `delta`, `listings`, `done` and `error` event names in step with `src/pages/Assistant.tsx`.
 - Define SQLAlchemy tables only in `models_accounts.py` and `models_rental.py`; `models.py` imports them. Register routers explicitly in `backend/app/main.py`.
 - Admin routes need the `X-Admin-Key` header that matches `ADMIN_KEY`. Without `ADMIN_KEY`, admin routes answer 503.
 - Never expose raw ID numbers. `Verification` stores only the last 4 characters of the ID number, plus the uploaded photos.
 - The frontend calls the API through `src/api.ts` (`api()` adds the bearer token). Uploaded URLs render through `photoUrl()`.
-- Legacy booking and payment API routes still exist in `backend/app/bookings.py` for old records. Do not link them from the frontend.
+- Legacy booking and payment API routes still exist in `backend/app/bookings.py` for old records (admin verification routes there now back the new registration flow too). The frontend uses `/api/rental-requests`, `/api/rentals/...`, `/api/dashboard`, `/api/reports`, `/api/appeals` and the new `/api/admin/*` routes in `safety.py`. Do not link legacy payment routes from the frontend.
 - Demo seed content is not committed. Real listings come from the database only.

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ImagePlus, Send } from "lucide-react";
+import { ArrowLeft, Flag, ImagePlus, Send } from "lucide-react";
 import { api, photoUrl, uploadPhoto } from "../api";
 import { useAuth } from "../auth";
 import { Empty, Spinner } from "../ui";
+import { ReportBox } from "../report";
 import type { ChatMessage, Conversation } from "../types";
 
 export function Inbox({ conversationId }: { conversationId: string }) {
@@ -15,6 +16,8 @@ export function Inbox({ conversationId }: { conversationId: string }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [reportMessage, setReportMessage] = useState("");
+  const [reportOther, setReportOther] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -43,6 +46,8 @@ export function Inbox({ conversationId }: { conversationId: string }) {
     }
     setThreadLoading(true);
     setError("");
+    setReportMessage("");
+    setReportOther(false);
     try {
       const data = await api<{ conversation: Conversation; messages: ChatMessage[] }>(`/api/conversations/${conversationId}/messages`);
       setActive(data.conversation);
@@ -140,6 +145,10 @@ export function Inbox({ conversationId }: { conversationId: string }) {
                   <>
                     <b>{active.other.name}</b>
                     <span className="small muted">{active.listing_title}</span>
+                    {active.booking_id && (
+                      <a className="chip" href="#/dashboard">Rental {active.booking_status ? active.booking_status.replace(/_/g, " ") : "linked"}{active.booking_dates ? ` · ${active.booking_dates}` : ""}</a>
+                    )}
+                    <button type="button" className="btn btn-ghost btn-sm danger" onClick={() => { setReportOther((value) => !value); setReportMessage(""); }}><Flag size={14} /> Report {active.other.name}</button>
                   </>
                 )}
               </div>
@@ -151,11 +160,20 @@ export function Inbox({ conversationId }: { conversationId: string }) {
                     <div key={message.id} className={mine ? "bubble mine" : "bubble"}>
                       {message.image_url && <img src={photoUrl(message.image_url)} alt="Shared photo" />}
                       {message.body && <span>{message.body}</span>}
+                      {!mine && (
+                        <button type="button" className="bubble-report" onClick={() => { setReportMessage(message.id); setReportOther(false); }} aria-label="Report this message"><Flag size={12} /> Report</button>
+                      )}
                     </div>
                   );
                 })}
                 <div ref={endRef} />
               </div>
+              {(reportMessage || reportOther) && (
+                <div className="thread-report">
+                  {reportMessage && <ReportBox messageId={reportMessage} title="Report this message" onCancel={() => setReportMessage("")} onDone={() => setReportMessage("")} />}
+                  {reportOther && active && <ReportBox reportedKey={active.other.key} title={`Report ${active.other.name}`} onCancel={() => setReportOther(false)} onDone={() => setReportOther(false)} />}
+                </div>
+              )}
               <form className="thread-input" onSubmit={(event) => { event.preventDefault(); void send(); }}>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void sendPhoto(file); }} />
                 <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Send photo"><ImagePlus size={19} /></button>

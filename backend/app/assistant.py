@@ -94,12 +94,13 @@ def find_listings(message: str) -> tuple[list[dict[str, Any]], str]:
 
 RULES_REPLY = (
     "Here is how renting works on ZimShop AI:\n"
-    "1. The minimum rental is 3 days. Price = price per day x days.\n"
-    "2. Open an item and tap Book on WhatsApp or Call. Your message carries the advert link and the item photo.\n"
-    "3. Agree the dates, the rent and the refundable deposit directly with the owner on WhatsApp or by phone.\n"
-    "4. Collect the item or get it delivered, wear it, then return it to the owner.\n"
-    "5. The deposit comes back after the owner checks the item is fine.\n\n"
-    "ZimShop AI does not take payments or bookings. Never send money before you are sure the item and the owner are real."
+    "1. The minimum rental is 3 days. Price = price per day x days, plus a refundable deposit.\n"
+    "2. Verify your identity in Profile first (National ID, Passport, Student ID or a selfie).\n"
+    "3. Open an item, check its availability calendar, pick your collection and return dates, and submit a rental request.\n"
+    "4. The first valid request holds the dates. If they are taken, you join the waiting queue and we notify you when the item is free.\n"
+    "5. The owner approves or declines in their Dashboard. After you submit, WhatsApp opens with your request details.\n"
+    "6. Collect or get the item delivered, wear it, then mark it returned. The owner confirms the return, and the deposit comes back after they check the item.\n\n"
+    "ZimShop AI does not take online payments. Agree rent and deposit directly with the owner. Never send money before you are sure the item and the owner are real."
 )
 
 
@@ -123,13 +124,13 @@ def rules_reply(message: str, listings: list[dict[str, Any]]) -> str:
         )
     elif any(word in low for word in ("verify", "identity", "id", "sign up", "account", "register")):
         text = (
-            "Create a free account with your phone number. To rent, open Profile and send a photo of your government ID "
-            "and a selfie. Our team checks it. Your phone number and password are never shared with owners."
+            "Create one free account with your full name, email, home address, profile photo and an identity check "
+            "(National ID, Passport, Student ID or selfie). Staff check it before you can rent. One person, one account."
         )
     elif any(word in low for word in ("list", "lend", "earn", "owner", "sell")):
         text = (
             "To lend clothes, sign in and open Studio. Tap List an item, add up to 4 photos, a price per day and a deposit. "
-            "You choose collection or courier. Add your WhatsApp / phone number in Profile. Renters message or call you on WhatsApp to book."
+            "You choose collection or courier. Renters send rental requests with dates from your item page. Approve or decline them in your Dashboard."
         )
     else:
         text = RULES_REPLY

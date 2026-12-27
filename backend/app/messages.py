@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .accounts import account_key, owner_public, require_account
 from .database import get_session
-from .models import Booking, Conversation, Listing, Message
+from .models import Booking, Conversation, Listing, Message, Notification
 
 router = APIRouter(prefix="/api", tags=["messages"])
 
@@ -62,6 +62,8 @@ def conversation_dict(session: Session, row: Conversation, key: str) -> dict[str
         "listing_title": (listing.title if listing else (booking.item_title if booking else "")),
         "listing_photo": (listing.photos[0] if listing and listing.photos else (booking.item_photo if booking else None)),
         "booking_id": str(row.booking_id) if row.booking_id else None,
+        "booking_status": booking.status if booking else "",
+        "booking_dates": (f"{booking.start_date.isoformat()} to {booking.end_date.isoformat()}" if booking else ""),
         "last_message": (last.body or ("Photo" if last.image_url else "")) if last else "",
         "last_at": (last.created_at.isoformat() if last and last.created_at else ""),
         "unread": unread,
@@ -159,8 +161,11 @@ def get_messages(conversation_id: str, request: Request, session: Session = Depe
 
 @router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED)
 def send_message(conversation_id: str, payload: MessagePayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
+    from .safety import require_not_restricted
+
     account = require_account(request, session)
     key = account_key(account)
+    require_not_restricted(session, key)
     row = _mine(session, conversation_id, key)
     body = payload.body.strip()[:2000]
     image = (payload.image_url or "").strip()
@@ -174,3 +179,30 @@ def send_message(conversation_id: str, payload: MessagePayload, request: Request
     session.commit()
     session.refresh(message)
     return {"message": _message_dict(message)}
+
+
+@router.get("/messages/unread-count")
+def unread_count(request: Request, session: Session = Depends(get_session)) -> dict[str, int]:
+    """Unread chat messages and notifications for the header and bottom-nav badges."""
+    account = require_account(request, session)
+    key = account_key(account)
+    conversations = list(session.scalars(select(Conversation).where(
+        (Conversation.renter_key == key) | (Conversation.owner_key == key))).all())
+    unread_messages = 0
+    unread_chats = 0
+    for conv in conversations:
+        count = 0
+        for msg in session.scalars(select(Message).where(Message.conversation_id == conv.id)).all():
+            if msg.sender_key != key and msg.read_at is None:
+                count += 1
+        if count:
+            unread_chats += 1
+            unread_messages += count
+    unread_notifications = len(list(session.scalars(select(Notification).where(
+        Notification.account_key == key, Notification.read_at.is_(None)).limit(500)).all()))
+    return {
+        "unread_messages": unread_messages,
+        "unread_chats": unread_chats,
+        "unread_notifications": unread_notifications,
+        "total": unread_messages + unread_notifications,
+    }

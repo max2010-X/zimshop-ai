@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from .accounts import account_key, owner_public, require_account
 from .database import get_session
 from .models import (
-    Booking, Conversation, Listing, Message, Payment, Review, Verification, WishlistItem,
+    AccountDetails, Booking, Conversation, Listing, Message, Payment, Review, Verification, WishlistItem,
 )
 from .rental import ACTIVE_BOOKING_STATUSES, DELIVERIES, MIN_DAYS, PAYMENT_METHODS
 
@@ -55,8 +55,9 @@ class ReviewPayload(BaseModel):
 
 class VerificationPayload(BaseModel):
     full_name: str = Field(min_length=3, max_length=140)
-    id_number: str = Field(min_length=4, max_length=40)
-    id_photo_url: str = Field(min_length=5, max_length=1000)
+    id_type: str = Field(default="national_id", max_length=24)
+    id_number: str = Field(default="", max_length=40)
+    id_photo_url: str = Field(default="", max_length=1000)
     selfie_url: str = Field(min_length=5, max_length=1000)
 
 
@@ -378,8 +379,10 @@ def get_verification(request: Request, session: Session = Depends(get_session)) 
     row = session.get(Verification, account_key(account))
     if row is None:
         return {"verification": None}
+    details = session.get(AccountDetails, account_key(account))
     return {"verification": {
         "status": row.status, "full_name": row.full_name, "id_last4": row.id_last4,
+        "id_type": details.id_type if details else "", "email": details.email if details else "",
         "note": row.note, "created_at": row.created_at.isoformat() if row.created_at else "",
     }}
 
@@ -391,22 +394,46 @@ def submit_verification(payload: VerificationPayload, request: Request, session:
     existing = session.get(Verification, key)
     if existing is not None and existing.status == "approved":
         raise HTTPException(status_code=409, detail="Your identity is already verified.")
-    for url in (payload.id_photo_url, payload.selfie_url):
+    from .accounts import id_hash_for, ID_TYPES
+    from .safety import identity_is_banned, require_not_restricted
+
+    require_not_restricted(session, key)
+    id_type = (payload.id_type or "national_id").strip().casefold()
+    if id_type not in ID_TYPES:
+        raise HTTPException(status_code=422, detail="Choose National ID, Passport, Student ID or Selfie verification.")
+    urls = [payload.selfie_url] + ([payload.id_photo_url] if id_type != "selfie" else [])
+    for url in urls:
         if not (url.startswith("/uploads/") or url.startswith("https://")):
             raise HTTPException(status_code=422, detail="Upload the photo first.")
     digits = "".join(ch for ch in payload.id_number if ch.isalnum())
+    if id_type != "selfie" and len(digits) < 4:
+        raise HTTPException(status_code=422, detail="Type the number on your ID document.")
+    id_hash = id_hash_for(id_type, payload.id_number) if id_type != "selfie" else None
+    details = session.get(AccountDetails, key)
+    if details is None:
+        details = AccountDetails(account_key=key)
+        session.add(details)
+    if id_hash:
+        other = session.scalar(select(AccountDetails).where(AccountDetails.id_hash == id_hash))
+        if other is not None and other.account_key != key:
+            raise HTTPException(status_code=409, detail="That ID document is already used by another account.")
+    email = details.email or ""
+    if identity_is_banned(session, account.phone, email, id_hash):
+        raise HTTPException(status_code=403, detail="This identity cannot be verified because a linked account was banned.")
+    details.id_type = id_type
+    details.id_hash = id_hash
     if existing is None:
         existing = Verification(owner_key=key)
         session.add(existing)
     existing.status = "pending"
     existing.full_name = payload.full_name.strip()
-    existing.id_last4 = digits[-4:]
-    existing.id_photo_url = payload.id_photo_url
+    existing.id_last4 = digits[-4:] if id_type != "selfie" else ""
+    existing.id_photo_url = payload.id_photo_url if id_type != "selfie" else ""
     existing.selfie_url = payload.selfie_url
     existing.note = ""
     existing.decided_at = None
     session.commit()
-    return {"verification": {"status": "pending", "full_name": existing.full_name, "id_last4": existing.id_last4}}
+    return {"verification": {"status": "pending", "full_name": existing.full_name, "id_last4": existing.id_last4, "id_type": id_type}}
 
 
 # ---------------------------------------------------------------- admin (ADMIN_KEY)
@@ -532,6 +559,8 @@ def admin_verifications(request: Request, session: Session = Depends(get_session
         "owner_key": row.owner_key, "name": owner_public(session, row.owner_key)["name"], "status": row.status,
         "full_name": row.full_name, "id_last4": row.id_last4, "id_photo_url": row.id_photo_url,
         "selfie_url": row.selfie_url, "note": row.note,
+        "id_type": (session.get(AccountDetails, row.owner_key).id_type if session.get(AccountDetails, row.owner_key) else ""),
+        "email": (session.get(AccountDetails, row.owner_key).email if session.get(AccountDetails, row.owner_key) else ""),
         "created_at": row.created_at.isoformat() if row.created_at else "",
     } for row in rows]}
 
@@ -547,6 +576,13 @@ def admin_decide_verification(owner_key: str, payload: ActionPayload, request: R
     row.status = "approved" if payload.action == "approve" else "rejected"
     row.note = payload.note.strip() or ("ID checked." if row.status == "approved" else "Photos were not clear. Please try again.")
     row.decided_at = datetime.now(timezone.utc)
+    from .safety import log_activity, notify
+
+    if row.status == "approved":
+        notify(session, owner_key, "verification", "Your identity is verified", "You can now send rental requests and list items.", "#/profile")
+    else:
+        notify(session, owner_key, "verification", "Your identity check needs another try", row.note, "#/profile")
+    log_activity(session, "admin", f"verification_{row.status}", owner_key, row.note)
     session.commit()
     return {"owner_key": owner_key, "status": row.status}
 

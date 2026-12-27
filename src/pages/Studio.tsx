@@ -101,7 +101,7 @@ export function Studio() {
         <div>
           <span className="eyebrow">Lender Studio</span>
           <h1 className="display">Your wardrobe business</h1>
-          <p className="muted">List items. Renters book with you on WhatsApp or by phone.</p>
+          <p className="muted">List items. Renters send rental requests with dates. You approve or decline them in your Dashboard.</p>
         </div>
         <button className="btn btn-dark" onClick={() => openForm(null)}><Plus size={17} /> List an item</button>
       </div>
@@ -114,10 +114,11 @@ export function Studio() {
       )}
 
       <div className="notice studio-notice">
-        <b>How bookings work</b>
+        <b>How rentals work</b>
         <p className="small">
-          Renters tap WhatsApp or call on your listing. Your message includes the advert link and the item photo.
-          Add your WhatsApp / phone number in <a href="#/profile">Profile</a> so renters can reach you, then agree the dates, rent and deposit together.
+          Renters pick dates on your listing and submit a rental request. The dates are held for the first valid request.
+          Approve or decline requests in your <a href="#/dashboard">Dashboard</a>. When you cancel, decline or finish a rental, the next person in the waiting queue is notified automatically.
+          Add your WhatsApp / phone number in <a href="#/profile">Profile</a>. Every listing is checked for duplicates before it goes live.
         </p>
       </div>
 
