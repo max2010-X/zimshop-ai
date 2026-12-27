@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import { Heart, RefreshCw, X } from "lucide-react";
-import { api, photoUrl } from "../api";
+import { api, peekCache, photoUrl } from "../api";
 import { useAuth } from "../auth";
 import { Empty, Spinner, money } from "../ui";
 import type { Listing } from "../types";
 
+const FEED_PATH = "/api/listings/feed?limit=20";
+
 export function Discover() {
   const { account, openAuth } = useAuth();
-  const [deck, setDeck] = useState<Listing[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cached = peekCache<{ listings: Listing[] }>(FEED_PATH);
+  const [deck, setDeck] = useState<Listing[]>(cached?.listings || []);
+  const [loading, setLoading] = useState(!cached);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!peekCache<{ listings: Listing[] }>(FEED_PATH)) setLoading(true);
     setError("");
     try {
-      const data = await api<{ listings: Listing[] }>("/api/listings/feed?limit=20");
+      const data = await api<{ listings: Listing[] }>(FEED_PATH);
       setDeck(data.listings);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the feed.");

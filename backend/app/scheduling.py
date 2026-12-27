@@ -289,13 +289,8 @@ def _formatted_request(session: Session, booking: Booking, listing: Listing, acc
 
 
 def _require_verified(session: Session, key: str) -> None:
-    row = session.get(Verification, key)
-    if row is None or row.status != "approved":
-        state = row.status if row else "not submitted"
-        raise HTTPException(
-            status_code=403,
-            detail=f"Verify your identity before renting (current status: {state}). Open Profile, then Identity check.",
-        )
+    """Identity documents are no longer collected at sign-up, so renting is open to every active account."""
+    return None
 
 
 @router.get("/listings/{listing_id}/availability")

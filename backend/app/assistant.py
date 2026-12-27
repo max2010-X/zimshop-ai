@@ -95,7 +95,7 @@ def find_listings(message: str) -> tuple[list[dict[str, Any]], str]:
 RULES_REPLY = (
     "Here is how renting works on ZimShop AI:\n"
     "1. The minimum rental is 3 days. Price = price per day x days, plus a refundable deposit.\n"
-    "2. Verify your identity in Profile first (National ID, Passport, Student ID or a selfie).\n"
+    "2. Create a free account with your email address and phone number, or sign in with Google and your phone number.\n"
     "3. Open an item, check its availability calendar, pick your collection and return dates, and submit a rental request.\n"
     "4. The first valid request holds the dates. If they are taken, you join the waiting queue and we notify you when the item is free.\n"
     "5. The owner approves or declines in their Dashboard. After you submit, WhatsApp opens with your request details.\n"
@@ -124,8 +124,8 @@ def rules_reply(message: str, listings: list[dict[str, Any]]) -> str:
         )
     elif any(word in low for word in ("verify", "identity", "id", "sign up", "account", "register")):
         text = (
-            "Create one free account with your full name, email, home address, profile photo and an identity check "
-            "(National ID, Passport, Student ID or selfie). Staff check it before you can rent. One person, one account."
+            "Create one free account with your email address, phone number and a password. "
+            "You can also sign in with Google and add your phone number. One person, one account."
         )
     elif any(word in low for word in ("list", "lend", "earn", "owner", "sell")):
         text = (

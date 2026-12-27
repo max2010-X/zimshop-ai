@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Upload, X } from "lucide-react";
-import { api, getToken, imageToDataUrl, setToken } from "./api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
+import { api, getToken, setToken } from "./api";
 import type { Account } from "./types";
 
 type AuthMode = "login" | "register";
@@ -22,18 +22,51 @@ export function useAuth(): AuthValue {
   return value;
 }
 
-const KINDS: { value: string; label: string; hint: string }[] = [
-  { value: "individual", label: "Individual", hint: "Rent out my own clothes" },
-  { value: "boutique", label: "Boutique", hint: "My shop's collection" },
-  { value: "retailer", label: "Retailer", hint: "Shop stock for rent" },
-];
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (options: { client_id: string; callback: (response: { credential?: string }) => void }) => void;
+          renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
+        };
+      };
+    };
+  }
+}
 
-const ID_TYPES: { value: string; label: string }[] = [
-  { value: "national_id", label: "National ID" },
-  { value: "passport", label: "Passport" },
-  { value: "student_id", label: "Student ID" },
-  { value: "selfie", label: "Selfie verification" },
-];
+let googleScriptPromise: Promise<void> | null = null;
+
+function loadGoogleScript(): Promise<void> {
+  if (window.google?.accounts?.id) return Promise.resolve();
+  if (!googleScriptPromise) {
+    googleScriptPromise = new Promise((resolve, reject) => {
+      const existing = document.querySelector<HTMLScriptElement>("script[data-google-gsi]");
+      const onError = () => {
+        googleScriptPromise = null;
+        reject(new Error("Google sign-in could not load. Check your internet and try again."));
+      };
+      if (existing) {
+        if (window.google?.accounts?.id) {
+          resolve();
+          return;
+        }
+        existing.addEventListener("load", () => resolve(), { once: true });
+        existing.addEventListener("error", onError, { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.dataset.googleGsi = "1";
+      script.addEventListener("load", () => resolve(), { once: true });
+      script.addEventListener("error", onError, { once: true });
+      document.head.appendChild(script);
+    });
+  }
+  return googleScriptPromise;
+}
 
 type SheetMode = AuthMode | "appeal";
 
@@ -99,31 +132,90 @@ function AuthSheet({ mode, onMode, onClose, onDone }: {
   onClose: () => void;
   onDone: (token: string, account: Account) => void;
 }) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [kind, setKind] = useState("individual");
-  const [idType, setIdType] = useState("national_id");
-  const [idNumber, setIdNumber] = useState("");
-  const [profilePhoto, setProfilePhoto] = useState("");
-  const [idPhoto, setIdPhoto] = useState("");
-  const [selfie, setSelfie] = useState("");
   const [appealText, setAppealText] = useState("");
   const [appealNotice, setAppealNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState("");
+  const [googleCredential, setGoogleCredential] = useState("");
+  const [googlePhone, setGooglePhone] = useState("");
+  const [googleNotice, setGoogleNotice] = useState("");
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
 
-  async function pickPhoto(file: File | undefined, setter: (value: string) => void) {
-    if (!file) return;
+  useEffect(() => {
+    let live = true;
+    api<{ google_client_id: string }>("/api/auth/config")
+      .then((data) => {
+        if (live) setGoogleClientId((data.google_client_id || "").trim());
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function googleDone(credential: string) {
     setError("");
+    setBusy(true);
     try {
-      setter(await imageToDataUrl(file, 1000));
+      const data = await api<{ token: string; account: Account }>("/api/auth/google", {
+        body: { credential, phone: googlePhone },
+      });
+      onDone(data.token, data.account);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read that photo.");
+      const message = err instanceof Error ? err.message : "Google sign-in failed. Please try again.";
+      if (/phone number/i.test(message) && /add|finish/i.test(message)) {
+        setGoogleCredential(credential);
+        setGoogleNotice(message);
+      } else {
+        setError(message);
+      }
+    } finally {
+      setBusy(false);
     }
   }
+  const googleDoneRef = useRef(googleDone);
+  googleDoneRef.current = googleDone;
+
+  useEffect(() => {
+    if (!googleClientId || googleCredential || mode === "appeal") return;
+    let cancelled = false;
+    void loadGoogleScript()
+      .then(() => {
+        if (cancelled || !googleBtnRef.current) return;
+        const g = window.google?.accounts?.id;
+        if (!g) return;
+        g.initialize({
+          client_id: googleClientId,
+          callback: (response) => {
+            if (response?.credential) {
+              setError("");
+              setGoogleCredential("");
+              void googleDoneRef.current(response.credential);
+            }
+          },
+        });
+        googleBtnRef.current.innerHTML = "";
+        g.renderButton(googleBtnRef.current, {
+          theme: "outline",
+          size: "large",
+          shape: "pill",
+          width: Math.min(400, Math.max(200, (window.innerWidth || 400) - 92)),
+          text: "continue_with",
+          logo_alignment: "left",
+        });
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Google sign-in could not load.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [googleClientId, googleCredential, mode]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -136,20 +228,14 @@ function AuthSheet({ mode, onMode, onClose, onDone }: {
         return;
       }
       if (mode === "register") {
-        if (!profilePhoto) throw new Error("Add a profile photograph.");
-        if (idType !== "selfie" && !idPhoto) throw new Error("Add a photo of your ID document.");
-        if (!selfie) throw new Error("Add a clear selfie photo.");
         const data = await api<{ token: string; account: Account }>("/api/auth/register", {
-          body: {
-            name: name.trim(), phone, password, account_type: kind,
-            full_name: name.trim(), email: email.trim(), residential_address: address.trim(),
-            profile_photo_data: profilePhoto, id_type: idType, id_number: idNumber.trim(),
-            id_photo_data: idType === "selfie" ? "" : idPhoto, selfie_data: selfie,
-          },
+          body: { email: email.trim(), phone, password },
         });
         onDone(data.token, data.account);
       } else {
-        const data = await api<{ token: string; account: Account }>("/api/auth/login", { body: { phone, password } });
+        const data = await api<{ token: string; account: Account }>("/api/auth/login", {
+          body: { phone: identifier.trim(), password },
+        });
         onDone(data.token, data.account);
       }
     } catch (err) {
@@ -163,122 +249,78 @@ function AuthSheet({ mode, onMode, onClose, onDone }: {
     }
   }
 
+  function switchMode(next: SheetMode) {
+    setError("");
+    setAppealNotice("");
+    onMode(next);
+  }
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className={mode === "register" ? "sheet auth-sheet wide" : "sheet auth-sheet"} onClick={(event) => event.stopPropagation()}>
+      <div className={mode === "register" ? "sheet auth-sheet" : "sheet auth-sheet"} onClick={(event) => event.stopPropagation()}>
         <button className="icon-btn sheet-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
         <div className="brand-mark">ZimShop <em>AI</em></div>
         <h2 className="display">{mode === "register" ? "Create your account" : mode === "appeal" ? "Send an appeal" : "Welcome back"}</h2>
         <p className="muted small">
           {mode === "register"
-            ? "Full name, email, home address, profile photo and an identity check are required. One person, one account."
+            ? "Use your email address and phone number. You can also join with Google and your phone number."
             : mode === "appeal"
-              ? "Tell staff why your account should be reopened. Use the phone and password of the account."
-              : "Sign in with your phone number."}
+              ? "Tell staff why your account should be reopened. Use the phone number and password of the account."
+              : "Sign in with your email address or phone number. Or continue with Google and your phone number."}
         </p>
         {mode !== "appeal" && (
           <div className="tabs small-tabs">
-            <button type="button" className={mode === "login" ? "tab active" : "tab"} onClick={() => { setError(""); onMode("login"); }}>Sign in</button>
-            <button type="button" className={mode === "register" ? "tab active" : "tab"} onClick={() => { setError(""); onMode("register"); }}>Create account</button>
+            <button type="button" className={mode === "login" ? "tab active" : "tab"} onClick={() => switchMode("login")}>Sign in</button>
+            <button type="button" className={mode === "register" ? "tab active" : "tab"} onClick={() => switchMode("register")}>Create account</button>
           </div>
         )}
         <form onSubmit={submit} className="stack">
           {mode === "register" && (
             <>
-              <div className="two">
-                <label className="field">
-                  <span className="label">Full name (as on your ID)</span>
-                  <input className="input" value={name} onChange={(event) => setName(event.target.value)} required minLength={3} maxLength={120} placeholder="e.g. Rudo Moyo" />
-                </label>
-                <label className="field">
-                  <span className="label">Email address</span>
-                  <input className="input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={200} placeholder="you@gmail.com" />
-                </label>
-              </div>
+              <label className="field">
+                <span className="label">Email address</span>
+                <input className="input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={200} placeholder="you@gmail.com" autoComplete="email" />
+              </label>
               <div className="two">
                 <label className="field">
                   <span className="label">Phone number</span>
-                  <input className="input" value={phone} onChange={(event) => setPhone(event.target.value)} required minLength={9} maxLength={20} inputMode="tel" placeholder="0771 234 567" />
+                  <input className="input" value={phone} onChange={(event) => setPhone(event.target.value)} required minLength={9} maxLength={20} inputMode="tel" placeholder="0771 234 567" autoComplete="tel" />
                 </label>
                 <label className="field">
                   <span className="label">Password</span>
-                  <input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={6} maxLength={128} placeholder="At least 6 characters" />
+                  <input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={6} maxLength={128} placeholder="At least 6 characters" autoComplete="new-password" />
                 </label>
               </div>
-              <label className="field">
-                <span className="label">Current residential address</span>
-                <input className="input" value={address} onChange={(event) => setAddress(event.target.value)} required minLength={5} maxLength={300} placeholder="House number, street, suburb, town" />
-              </label>
-              <div className="field">
-                <span className="label">You are joining as</span>
-                <div className="kind-row">
-                  {KINDS.map((item) => (
-                    <button type="button" key={item.value} className={kind === item.value ? "kind active" : "kind"} onClick={() => setKind(item.value)}>
-                      <b>{item.label}</b>
-                      <span>{item.hint}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="field">
-                <span className="label">Profile photograph</span>
-                <label className="upload-inline">
-                  {profilePhoto ? <img src={profilePhoto} alt="Profile preview" /> : <><Upload size={16} /><span>Add profile photo</span></>}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void pickPhoto(event.target.files?.[0], setProfilePhoto)} />
-                </label>
-              </div>
-              <div className="field">
-                <span className="label">Identity verification method</span>
-                <div className="seg">
-                  {ID_TYPES.map((item) => (
-                    <button type="button" key={item.value} className={idType === item.value ? "seg-btn active" : "seg-btn"} onClick={() => setIdType(item.value)}>{item.label}</button>
-                  ))}
-                </div>
-              </div>
-              {idType !== "selfie" && (
-                <label className="field">
-                  <span className="label">ID document number</span>
-                  <input className="input" value={idNumber} onChange={(event) => setIdNumber(event.target.value)} required minLength={4} maxLength={40} placeholder="e.g. 63-1234567X70" />
-                </label>
-              )}
-              <div className="two">
-                {idType !== "selfie" && (
-                  <div className="field">
-                    <span className="label">Photo of your ID document</span>
-                    <label className="upload-box sm">
-                      {idPhoto ? <img src={idPhoto} alt="ID preview" /> : <><Upload size={17} /><span>Add ID photo</span></>}
-                      <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void pickPhoto(event.target.files?.[0], setIdPhoto)} />
-                    </label>
-                  </div>
-                )}
-                <div className="field">
-                  <span className="label">Clear selfie photo</span>
-                  <label className="upload-box sm">
-                    {selfie ? <img src={selfie} alt="Selfie preview" /> : <><Upload size={17} /><span>Add selfie</span></>}
-                    <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void pickPhoto(event.target.files?.[0], setSelfie)} />
-                  </label>
-                </div>
-              </div>
-              <p className="tiny muted">Only the last 4 characters of your ID number are kept, plus a one-way fingerprint that blocks duplicate accounts. ID photos go to authorised staff only.</p>
+              <p className="tiny muted">One account to rent and to lend. Add your name, photo and town later in Profile.</p>
             </>
           )}
-          {(mode === "login" || mode === "appeal") && (
-            <label className="field">
-              <span className="label">Phone number</span>
-              <input className="input" value={phone} onChange={(event) => setPhone(event.target.value)} required minLength={9} maxLength={20} inputMode="tel" placeholder="0771 234 567" />
-            </label>
-          )}
-          {mode !== "register" && (
-            <label className="field">
-              <span className="label">Password</span>
-              <input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={mode === "login" ? 1 : 1} maxLength={128} placeholder="Your password" />
-            </label>
+          {mode === "login" && (
+            <>
+              <label className="field">
+                <span className="label">Email address or phone number</span>
+                <input className="input" value={identifier} onChange={(event) => setIdentifier(event.target.value)} required minLength={3} maxLength={200} placeholder="you@gmail.com or 0771 234 567" autoComplete="username" />
+              </label>
+              <label className="field">
+                <span className="label">Password</span>
+                <input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required maxLength={128} placeholder="Your password" autoComplete="current-password" />
+              </label>
+            </>
           )}
           {mode === "appeal" && (
-            <label className="field">
-              <span className="label">Your appeal</span>
-              <textarea className="textarea" rows={4} value={appealText} onChange={(event) => setAppealText(event.target.value)} required minLength={10} maxLength={1500} placeholder="Explain what happened and why your account should be reopened." />
-            </label>
+            <>
+              <label className="field">
+                <span className="label">Phone number</span>
+                <input className="input" value={phone} onChange={(event) => setPhone(event.target.value)} required minLength={9} maxLength={20} inputMode="tel" placeholder="0771 234 567" />
+              </label>
+              <label className="field">
+                <span className="label">Password</span>
+                <input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required maxLength={128} placeholder="Your password" />
+              </label>
+              <label className="field">
+                <span className="label">Your appeal</span>
+                <textarea className="textarea" rows={4} value={appealText} onChange={(event) => setAppealText(event.target.value)} required minLength={10} maxLength={1500} placeholder="Explain what happened and why your account should be reopened." />
+              </label>
+            </>
           )}
           {appealNotice && <p className="success-text">{appealNotice}</p>}
           {error && <p className="error">{error}</p>}
@@ -289,9 +331,37 @@ function AuthSheet({ mode, onMode, onClose, onDone }: {
             {busy ? "Please wait..." : mode === "register" ? "Create my account" : mode === "appeal" ? "Send appeal" : "Sign in"}
           </button>
           {mode === "appeal" && (
-            <button type="button" className="btn btn-ghost full" onClick={() => { setError(""); setAppealNotice(""); onMode("login"); }}>Back to sign in</button>
+            <button type="button" className="btn btn-ghost full" onClick={() => switchMode("login")}>Back to sign in</button>
           )}
         </form>
+
+        {mode !== "appeal" && (
+          <>
+            <div className="auth-divider"><span>or</span></div>
+            {googleCredential ? (
+              <div className="stack">
+                <div className="notice">
+                  <b>Google is connected</b>
+                  <p className="small">{googleNotice || "Add your phone number to finish creating your account."}</p>
+                </div>
+                <label className="field">
+                  <span className="label">Phone number</span>
+                  <input className="input" value={googlePhone} onChange={(event) => setGooglePhone(event.target.value)} inputMode="tel" maxLength={20} placeholder="0771 234 567" autoComplete="tel" />
+                </label>
+                <button type="button" className="btn btn-dark full" disabled={busy} onClick={() => void googleDone(googleCredential)}>
+                  {busy ? "Please wait..." : "Finish with Google"}
+                </button>
+                <button type="button" className="btn btn-ghost full" onClick={() => { setGoogleCredential(""); setGooglePhone(""); setGoogleNotice(""); setError(""); }}>
+                  Use another Google account
+                </button>
+              </div>
+            ) : googleClientId ? (
+              <div className="google-slot" ref={googleBtnRef} />
+            ) : (
+              <p className="tiny muted">Google sign-in is not switched on yet. Add GOOGLE_CLIENT_ID on the server to turn it on.</p>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

@@ -20,6 +20,12 @@ export function Browse({ initialCategory = "", initialQuery = "" }: Props) {
   const [sort, setSort] = useState("featured");
   const [showFilters, setShowFilters] = useState(false);
 
+  // Links like #/browse?q=dress or ?category=Bags update the open Browse page in place.
+  useEffect(() => {
+    setQ(initialQuery);
+    setCategory(initialCategory);
+  }, [initialQuery, initialCategory]);
+
   useEffect(() => {
     api<Meta>("/api/meta").then(setMeta).catch(() => undefined);
   }, []);

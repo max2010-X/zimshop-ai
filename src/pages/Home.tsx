@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Search, Sparkles } from "lucide-react";
-import { api } from "../api";
+import { api, peekCache } from "../api";
 import { Empty, ListingCard, Spinner } from "../ui";
 import type { Listing, Meta } from "../types";
+
+const HOME_LISTINGS = "/api/listings?limit=60&sort=featured";
 
 const STEPS = [
   { n: "01", t: "Discover", d: "Swipe outfits near you or search in plain words." },
@@ -14,9 +16,11 @@ const STEPS = [
 ];
 
 export function Home() {
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [meta, setMeta] = useState<Meta | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cachedListings = peekCache<{ listings: Listing[] }>(HOME_LISTINGS);
+  const cachedMeta = peekCache<Meta>("/api/meta");
+  const [listings, setListings] = useState<Listing[]>(cachedListings?.listings || []);
+  const [meta, setMeta] = useState<Meta | null>(cachedMeta);
+  const [loading, setLoading] = useState(!cachedListings);
   const [city, setCity] = useState("All");
 
   useEffect(() => {
@@ -24,11 +28,11 @@ export function Home() {
     (async () => {
       try {
         const [listingsRes, metaRes] = await Promise.all([
-          api<{ listings: Listing[] }>("/api/listings?limit=60&sort=featured"),
+          api<{ listings: Listing[] }>(HOME_LISTINGS),
           api<Meta>("/api/meta"),
         ]);
         if (!live) return;
-        setListings(listingsRes.listings);
+        if (listingsRes.listings.length > 0 || !cachedListings) setListings(listingsRes.listings);
         setMeta(metaRes);
       } catch {
         /* the empty states below explain what to do */

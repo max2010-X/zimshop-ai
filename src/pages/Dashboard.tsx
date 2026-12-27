@@ -120,7 +120,6 @@ export function Dashboard() {
   }
 
   const status = data?.standing.status || "active";
-  const verification = data?.verification.status || "pending";
 
   const card = (rental: Rental, opts: { owner?: boolean } = {}) => (
     <RentalCard
@@ -157,20 +156,6 @@ export function Dashboard() {
           </p>
         </div>
       )}
-      {verification !== "approved" && (
-        <div className="notice">
-          <b>Identity check: {verification.replace("_", " ")}</b>
-          <p className="small">
-            {verification === "pending"
-              ? "Staff are checking your identity documents. You can send rental requests after approval."
-              : verification === "rejected"
-                ? data?.verification.note || "Your ID photos were not clear. Send them again from Profile."
-                : "Verify your identity before renting."}
-            {" "}<a href="#/profile">Open Profile</a>
-          </p>
-        </div>
-      )}
-
       {error && <p className="error">{error}</p>}
       {message && <p className="success-text">{message}</p>}
 

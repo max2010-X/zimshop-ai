@@ -36,7 +36,7 @@ RENTAL RULES YOU KNOW
 - The owner approves or declines the request in their Dashboard. The renter and owner arrange handover and return there too.
 - The waiting queue is recalculated on every approve, decline, cancel, extend and return. The next eligible person is notified when the item is free.
 - After a request is submitted, the app opens WhatsApp with the full request details for the owner.
-- Renters must verify their identity (National ID, Passport, Student ID or selfie) before renting. One person, one account.
+- People create an account with an email address, a phone number and a password, or sign in with Google and a phone number. One person, one account.
 - ZimShop AI does not take online payments. Rent and the refundable deposit are agreed directly between renter and owner. Never tell a user that ZimShop AI received money.
 - Tell the renter never to send money before they are sure the item and the owner are real.
 - Every listing is checked for duplicates before it is published. The same product cannot be listed twice, even with new photos or a new name.

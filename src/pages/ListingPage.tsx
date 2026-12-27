@@ -263,7 +263,6 @@ export function ListingPage({ id }: { id: string }) {
   const photos = listing.photos;
   const shareText = `${listing.title} — ${money(listing.price_per_day)}/day to rent on ZimShop AI. ${advertLink}${photoLink ? ` Photo: ${photoLink}` : ""}`;
   const calendarDays = availability?.days.slice(0, 35) || [];
-  const verified = account?.verification?.status === "approved";
   const resultWaLink = result?.whatsapp_text ? waLink(result.owner_whatsapp || ownerPhone, result.whatsapp_text) : "";
 
   return (
@@ -440,13 +439,7 @@ export function ListingPage({ id }: { id: string }) {
               {!account && (
                 <div className="notice">
                   <b>Sign in to send a rental request</b>
-                  <p className="small">You need an account with a verified identity to hold dates. <button type="button" className="link-btn" onClick={() => openAuth("login")}>Sign in</button> or <button type="button" className="link-btn" onClick={() => openAuth("register")}>create account</button>.</p>
-                </div>
-              )}
-              {account && !verified && (
-                <div className="notice">
-                  <b>Verify your identity first</b>
-                  <p className="small">Your identity check is {account.verification?.status?.replace("_", " ") || "pending"}. <a href="#/profile">Open Profile</a> to finish verification, then come back to request these dates.</p>
+                  <p className="small">Create an account or sign in to hold dates. <button type="button" className="link-btn" onClick={() => openAuth("login")}>Sign in</button> or <button type="button" className="link-btn" onClick={() => openAuth("register")}>create account</button>.</p>
                 </div>
               )}
               {formError && <p className="error">{formError}</p>}

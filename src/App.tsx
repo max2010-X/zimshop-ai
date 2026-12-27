@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, Home as HomeIcon, Layers, LayoutDashboard, MessageCircle, Search, Sparkles, User as UserIcon } from "lucide-react";
 import { api, photoUrl } from "./api";
 import { useAuth } from "./auth";
@@ -18,10 +18,26 @@ import type { UnreadCounts } from "./types";
 
 const readView = (): string => window.location.hash.replace(/^#\/?/, "");
 
+/** Pages that stay open in the background. Switching tabs never reloads their feed. */
+const KEPT_TABS = ["home", "discover", "browse", "studio", "dashboard", "ai", "inbox", "profile"];
+
+function tabName(path: string): string {
+  return path === "" || path === "home" ? "home" : path;
+}
+
 export default function App() {
   const [view, setView] = useState<string>(readView);
   const { account, openAuth } = useAuth();
   const [unread, setUnread] = useState<UnreadCounts>({ unread_messages: 0, unread_chats: 0, unread_notifications: 0, total: 0 });
+
+  const [path, queryString] = view.split("?");
+  const parts = path.split("/");
+  const params = new URLSearchParams(queryString || "");
+  const activeTab = parts.length === 1 && KEPT_TABS.includes(tabName(path)) ? tabName(path) : null;
+
+  const [openTabs, setOpenTabs] = useState<string[]>(() => (activeTab ? [activeTab] : []));
+  const scrollMemory = useRef<Record<string, number>>({});
+  const lastView = useRef<string>(view);
 
   useEffect(() => {
     const onHash = () => setView(readView());
@@ -31,8 +47,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [view]);
+    if (activeTab && !openTabs.includes(activeTab)) {
+      setOpenTabs((tabs) => [...tabs, activeTab]);
+    }
+  }, [activeTab, openTabs]);
+
+  useEffect(() => {
+    const previous = lastView.current;
+    if (previous === view) return;
+    const previousPath = previous.split("?")[0];
+    scrollMemory.current[previousPath || "home"] = window.scrollY;
+    lastView.current = view;
+    const nextPath = path || "home";
+    const y = activeTab ? scrollMemory.current[nextPath] ?? 0 : 0;
+    window.scrollTo({ top: y });
+  }, [view, path, activeTab]);
 
   useEffect(() => {
     if (!account) {
@@ -56,26 +85,31 @@ export default function App() {
     };
   }, [account, view]);
 
-  const [path, queryString] = view.split("?");
-  const parts = path.split("/");
-  const params = new URLSearchParams(queryString || "");
+  function renderTab(key: string): React.ReactNode {
+    switch (key) {
+      case "home": return <Home />;
+      case "discover": return <Discover />;
+      case "browse": return <Browse initialCategory={params.get("category") || ""} initialQuery={params.get("q") || ""} />;
+      case "studio": return <Studio />;
+      case "dashboard": return <Dashboard />;
+      case "ai": return <Assistant />;
+      case "inbox": return <Inbox conversationId={parts[1] || ""} />;
+      case "profile": return <Profile />;
+      default: return null;
+    }
+  }
 
   let page: React.ReactNode;
-  if (path === "" || path === "home") page = <Home />;
-  else if (parts[0] === "discover") page = <Discover />;
-  else if (parts[0] === "browse") page = <Browse initialCategory={params.get("category") || ""} initialQuery={params.get("q") || ""} />;
+  if (activeTab) page = null;
   else if (parts[0] === "listing") page = <ListingPage id={parts[1] || ""} />;
   else if (parts[0] === "search") page = <SearchPage />;
-  else if (parts[0] === "ai") page = <Assistant />;
-  else if (parts[0] === "inbox") page = <Inbox conversationId={parts[1] || ""} />;
-  else if (parts[0] === "studio") page = <Studio />;
-  else if (parts[0] === "dashboard") page = <Dashboard />;
-  else if (parts[0] === "profile") page = <Profile />;
   else if (parts[0] === "admin") page = <Admin />;
   else if (parts[0] === "owner") page = <OwnerPage ownerKey={parts[1] || ""} />;
   else page = <Home />;
 
   const bellBadge = unread.unread_messages + unread.unread_notifications;
+
+  const tab = path === "" ? "home" : parts[0];
 
   return (
     <div className="app">
@@ -108,7 +142,14 @@ export default function App() {
         </div>
       </header>
 
-      <main className="page">{page}</main>
+      <main className="page">
+        {openTabs.map((key) => (
+          <div key={key} className="tab-view" hidden={activeTab !== key}>
+            {renderTab(key)}
+          </div>
+        ))}
+        {!activeTab && <div key={view}>{page}</div>}
+      </main>
 
       <footer className="footer">
         <div className="wrap footer-inner">
@@ -128,14 +169,14 @@ export default function App() {
       </footer>
 
       <nav className="bottom-nav" aria-label="Bottom">
-        <a href="#/" aria-label="Home"><HomeIcon size={21} /><span>Home</span></a>
-        <a href="#/discover" aria-label="Discover"><Layers size={21} /><span>Discover</span></a>
+        <a href="#/" aria-label="Home" className={tab === "home" ? "active" : ""}><HomeIcon size={21} /><span>Home</span></a>
+        <a href="#/discover" aria-label="Discover" className={tab === "discover" ? "active" : ""}><Layers size={21} /><span>Discover</span></a>
         <a href="#/ai" className="center" aria-label="AI helper"><Sparkles size={22} /><span>AI</span></a>
-        <a href="#/inbox" aria-label="Inbox" className="has-badge">
+        <a href="#/inbox" aria-label="Inbox" className={tab === "inbox" ? "has-badge active" : "has-badge"}>
           <MessageCircle size={21} /><span>Inbox</span>
           {bellBadge > 0 && <span className="badge-count">{bellBadge > 99 ? "99+" : bellBadge}</span>}
         </a>
-        <a href="#/profile" aria-label="Profile"><UserIcon size={21} /><span>Profile</span></a>
+        <a href="#/profile" aria-label="Profile" className={tab === "profile" ? "active" : ""}><UserIcon size={21} /><span>Profile</span></a>
       </nav>
     </div>
   );

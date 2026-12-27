@@ -25,6 +25,37 @@ export function setToken(token: string): void {
 
 type Options = { method?: string; body?: unknown; adminKey?: string };
 
+/* Short memory cache for listings, feeds and public pages. Tabs stay open, and
+   returning to a page shows the last content at once instead of loading again. */
+type CacheRow = { at: number; data: unknown };
+const GET_CACHE = new Map<string, CacheRow>();
+const CACHE_MS = 60_000;
+const FRESH_PREFIXES = [
+  "/api/auth", "/api/admin", "/api/messages", "/api/conversations", "/api/notifications",
+  "/api/rentals", "/api/rental-requests", "/api/queue", "/api/reports", "/api/verification",
+  "/api/appeals", "/api/dashboard", "/api/studio", "/api/wishlist", "/api/following",
+  "/api/people", "/api/assistant", "/api/v1", "/api/ai",
+];
+
+function freshPath(path: string): boolean {
+  return FRESH_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+export function clearApiCache(): void {
+  GET_CACHE.clear();
+}
+
+/** Read a cached GET response without waiting for the network. */
+export function peekCache<T>(path: string): T | null {
+  const row = GET_CACHE.get(path);
+  if (!row) return null;
+  if (Date.now() - row.at > CACHE_MS) {
+    GET_CACHE.delete(path);
+    return null;
+  }
+  return row.data as T;
+}
+
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const headers: Record<string, string> = {};
   const token = getToken();
@@ -37,9 +68,16 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(options.body);
   }
+  const method = options.method || (body ? "POST" : "GET");
+  const cacheable = method === "GET" && !options.adminKey && !freshPath(path);
+  if (cacheable) {
+    const cached = peekCache<T>(path);
+    if (cached !== null) return cached;
+  }
+  if (method !== "GET") GET_CACHE.clear();
   let response: Response;
   try {
-    response = await fetch(`${apiBase}${path}`, { method: options.method || (body ? "POST" : "GET"), headers, body });
+    response = await fetch(`${apiBase}${path}`, { method, headers, body });
   } catch {
     throw new Error("No connection. Check your internet and try again.");
   }
@@ -58,6 +96,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     }
     throw new Error("Something went wrong. Please try again.");
   }
+  if (cacheable) GET_CACHE.set(path, { at: Date.now(), data });
   return data as T;
 }
 

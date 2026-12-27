@@ -1,15 +1,20 @@
 """ZimShop AI accounts, sign-in, owner profiles and public owner pages.
 
-A person signs up with a phone number and a password. The same account can rent
-clothes and lend clothes. The browser keeps the sign-in token.
+A person signs up with an email address, a phone number and a password, or with
+Google and a phone number. The same account can rent clothes and lend clothes.
+The browser keeps the sign-in token.
 """
 from __future__ import annotations
 
 import base64
 import hashlib
 import hmac
+import json
+import os
 import re
 import secrets
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -43,24 +48,23 @@ MAX_DATA_URL = 6 * 1024 * 1024
 
 
 class RegisterPayload(BaseModel):
+    # Required at registration: email address, phone number and password.
+    email: str = Field(min_length=3, max_length=200)
     phone: str = Field(min_length=9, max_length=40)
     password: str = Field(min_length=6, max_length=128)
-    name: str = Field(min_length=1, max_length=120)
+    name: str = Field(default="", max_length=120)
     account_type: str = Field(default="individual", max_length=20)
-    # Required at registration: full name, email, home address, profile photo and identity check.
-    full_name: str = Field(default="", max_length=140)
-    email: str = Field(default="", max_length=200)
-    residential_address: str = Field(default="", max_length=300)
-    profile_photo_data: str = Field(default="", max_length=MAX_DATA_URL)
-    id_type: str = Field(default="national_id", max_length=24)
-    id_number: str = Field(default="", max_length=40)
-    id_photo_data: str = Field(default="", max_length=MAX_DATA_URL)
-    selfie_data: str = Field(default="", max_length=MAX_DATA_URL)
 
 
 class LoginPayload(BaseModel):
-    phone: str = Field(min_length=9, max_length=40)
+    # Accepts an email address or a phone number in the same field.
+    phone: str = Field(min_length=3, max_length=200)
     password: str = Field(min_length=1, max_length=128)
+
+
+class GooglePayload(BaseModel):
+    credential: str = Field(min_length=20, max_length=12000)
+    phone: str = Field(default="", max_length=40)
 
 
 class AccountPatch(BaseModel):
@@ -296,6 +300,37 @@ def owner_public(session: Session, key: str) -> dict[str, Any]:
     }
 
 
+def display_name_from_email(email: str) -> str:
+    stem = email.split("@")[0] if "@" in email else email
+    words = [part for part in re.split(r"[._\-+]+", stem) if part]
+    name = " ".join(word[:1].upper() + word[1:] for word in words).strip()
+    return (name or "ZimShop member")[:120]
+
+
+def google_client_id() -> str:
+    return os.getenv("GOOGLE_CLIENT_ID", "").strip()
+
+
+def verify_google_credential(credential: str) -> dict[str, Any]:
+    """Check a Google ID token with Google and return the profile it belongs to."""
+    client_id = google_client_id()
+    if not client_id:
+        raise HTTPException(status_code=503, detail="Google sign-in is not set up yet. Add GOOGLE_CLIENT_ID on the server.")
+    url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + urllib.parse.quote(credential)
+    try:
+        with urllib.request.urlopen(url, timeout=8) as response:
+            info = json.loads(response.read().decode("utf-8"))
+    except Exception:
+        raise HTTPException(status_code=401, detail="Google sign-in could not be checked. Please try again.")
+    if str(info.get("aud") or "") != client_id:
+        raise HTTPException(status_code=401, detail="That Google sign-in is not for this site.")
+    if str(info.get("email_verified", "")).casefold() not in ("true", "1"):
+        raise HTTPException(status_code=401, detail="Your Google email address is not verified.")
+    if not info.get("email"):
+        raise HTTPException(status_code=401, detail="Google did not share an email address.")
+    return info
+
+
 def account_dict(account: ShopAccount, session: Session | None = None) -> dict[str, Any]:
     data: dict[str, Any] = {
         "key": account_key(account),
@@ -338,48 +373,24 @@ def register(payload: RegisterPayload, session: Session = Depends(get_session)) 
     phone = normalize_phone(payload.phone)
     if len(phone) < 9:
         raise HTTPException(status_code=422, detail="Type a full phone number, like 0771 234 567.")
-    full_name = re.sub(r"\s+", " ", payload.full_name or payload.name or "").strip()
-    if len(full_name) < 3:
-        raise HTTPException(status_code=422, detail="Type your full name as it appears on your ID.")
     email = clean_email(payload.email)
-    address = re.sub(r"\s+", " ", payload.residential_address or "").strip()
-    if len(address) < 5:
-        raise HTTPException(status_code=422, detail="Type your current residential address, including the town.")
-    id_type = (payload.id_type or "").strip().casefold()
-    if id_type not in ID_TYPES:
-        raise HTTPException(status_code=422, detail="Choose National ID, Passport, Student ID or Selfie verification.")
-    id_number = (payload.id_number or "").strip()
-    if id_type != "selfie" and len(re.sub(r"[^a-zA-Z0-9]", "", id_number)) < 4:
-        raise HTTPException(status_code=422, detail="Type the number on your ID document.")
-    if id_type != "selfie" and not payload.id_photo_data.strip():
-        raise HTTPException(status_code=422, detail="Add a photo of your ID document.")
-    if not payload.selfie_data.strip():
-        raise HTTPException(status_code=422, detail="Add a clear selfie photo.")
-    if not payload.profile_photo_data.strip():
-        raise HTTPException(status_code=422, detail="Add a profile photograph.")
     if session.scalar(select(ShopAccount).where(ShopAccount.phone == phone)) is not None:
-        raise HTTPException(status_code=409, detail="That phone already has an account. Log in instead.")
+        raise HTTPException(status_code=409, detail="That phone number already has an account. Sign in instead.")
     if session.scalar(select(AccountDetails).where(AccountDetails.email == email)) is not None:
-        raise HTTPException(status_code=409, detail="That email already has an account. Log in instead.")
-    id_hash = id_hash_for(id_type, id_number) if id_type != "selfie" else None
-    if id_hash and session.scalar(select(AccountDetails).where(AccountDetails.id_hash == id_hash)) is not None:
-        raise HTTPException(status_code=409, detail="That ID document is already used by another account. One person, one account.")
+        raise HTTPException(status_code=409, detail="That email already has an account. Sign in instead.")
     from .safety import identity_is_banned, log_activity
 
-    if identity_is_banned(session, phone, email, id_hash):
+    if identity_is_banned(session, phone, email, None):
         raise HTTPException(status_code=403, detail="This person cannot create a new account because a linked account was banned. Send an appeal from the sign-in form.")
 
-    profile_photo = save_data_url(payload.profile_photo_data, "avatars", "profile")
-    id_photo = save_data_url(payload.id_photo_data, "ids", "ID document") if id_type != "selfie" and payload.id_photo_data.strip() else ""
-    selfie = save_data_url(payload.selfie_data, "selfies", "selfie")
-
+    named = re.sub(r"\s+", " ", payload.name or "").strip()
     kind = clean_kind(payload.account_type)
     account = ShopAccount(
         phone=phone,
-        name=full_name[:120],
+        name=(named or display_name_from_email(email))[:120],
         role="seller" if kind != "individual" else "buyer",
         account_type=kind,
-        avatar_url=profile_photo,
+        avatar_url=None,
         password_hash=hash_password(payload.password),
     )
     session.add(account)
@@ -387,28 +398,40 @@ def register(payload: RegisterPayload, session: Session = Depends(get_session)) 
     key = account_key(account)
     profile_row(session, key).kind = kind
     session.add(AccountDetails(
-        account_key=key, email=email, residential_address=address[:300],
-        profile_photo_url=profile_photo, id_type=id_type, id_hash=id_hash,
+        account_key=key, email=email, residential_address="",
+        profile_photo_url="", id_type="", id_hash=None,
     ))
-    digits = re.sub(r"[^a-zA-Z0-9]", "", id_number)
-    session.add(Verification(
-        owner_key=key, status="pending", full_name=full_name[:140],
-        id_last4=digits[-4:] if id_type != "selfie" else "", id_photo_url=id_photo, selfie_url=selfie,
-        note=f"Submitted at registration with {ID_TYPES[id_type]}.",
-    ))
-    log_activity(session, key, "account_registered", key, f"Verification method: {ID_TYPES[id_type]}")
+    log_activity(session, key, "account_registered", key, "Email and phone number")
     session.commit()
     session.refresh(account)
     token = _start_session(session, account)
     return {"token": token, "account": account_dict(account, session)}
 
 
+@router.get("/auth/config")
+def auth_config() -> dict[str, Any]:
+    return {"google_client_id": google_client_id()}
+
+
 @router.post("/auth/login")
 def login(payload: LoginPayload, session: Session = Depends(get_session)) -> dict[str, Any]:
-    phone = normalize_phone(payload.phone)
-    account = session.scalar(select(ShopAccount).where(ShopAccount.phone == phone))
-    if account is None or not verify_password(payload.password, account.password_hash):
-        raise HTTPException(status_code=401, detail="That phone and password do not match.")
+    raw = (payload.phone or "").strip()
+    account: ShopAccount | None = None
+    if "@" in raw:
+        email = raw.lower()
+        details = session.scalar(select(AccountDetails).where(AccountDetails.email == email))
+        account_id = key_to_uuid(details.account_key) if details else None
+        account = session.get(ShopAccount, account_id) if account_id else None
+    else:
+        phone = normalize_phone(raw)
+        if len(phone) >= 9:
+            account = session.scalar(select(ShopAccount).where(ShopAccount.phone == phone))
+    if account is None:
+        raise HTTPException(status_code=401, detail="That email or phone number and password do not match.")
+    if (account.password_hash or "").startswith("google$"):
+        raise HTTPException(status_code=400, detail="This account uses Google sign-in. Tap Continue with Google and add your phone number.")
+    if not verify_password(payload.password, account.password_hash):
+        raise HTTPException(status_code=401, detail="That email or phone number and password do not match.")
     from .safety import standing_block
 
     block = standing_block(session, account_key(account))
@@ -416,6 +439,52 @@ def login(payload: LoginPayload, session: Session = Depends(get_session)) -> dic
         raise HTTPException(status_code=403, detail=block)
     token = _start_session(session, account)
     return {"token": token, "account": account_dict(account, session)}
+
+
+@router.post("/auth/google")
+def google_sign_in(payload: GooglePayload, session: Session = Depends(get_session)) -> dict[str, Any]:
+    """Sign in with a Google ID token. New Google users add a phone number once."""
+    info = verify_google_credential(payload.credential)
+    email = clean_email(str(info.get("email") or ""))
+    details = session.scalar(select(AccountDetails).where(AccountDetails.email == email))
+    account_id = key_to_uuid(details.account_key) if details else None
+    account = session.get(ShopAccount, account_id) if account_id else None
+    from .safety import identity_is_banned, log_activity, standing_block
+
+    if account is not None:
+        block = standing_block(session, account_key(account))
+        if block:
+            raise HTTPException(status_code=403, detail=block)
+        token = _start_session(session, account)
+        return {"token": token, "account": account_dict(account, session), "created": False}
+
+    phone = normalize_phone(payload.phone or "")
+    if len(phone) < 9:
+        raise HTTPException(status_code=422, detail="Add your phone number to finish creating your account with Google.")
+    if session.scalar(select(ShopAccount).where(ShopAccount.phone == phone)) is not None:
+        raise HTTPException(status_code=409, detail="That phone number already has an account. Sign in with your email or phone number. Or use another phone number for Google.")
+    if identity_is_banned(session, phone, email, None):
+        raise HTTPException(status_code=403, detail="This person cannot create a new account because a linked account was banned. Send an appeal from the sign-in form.")
+    name = re.sub(r"\s+", " ", str(info.get("name") or "")).strip()[:120] or display_name_from_email(email)
+    picture = str(info.get("picture") or "").strip()
+    avatar = picture[:1000] if picture.startswith("https://") else None
+    account = ShopAccount(
+        phone=phone, name=name, role="buyer", account_type="individual", avatar_url=avatar,
+        password_hash="google$" + secrets.token_hex(24),
+    )
+    session.add(account)
+    session.flush()
+    key = account_key(account)
+    profile_row(session, key)
+    session.add(AccountDetails(
+        account_key=key, email=email, residential_address="",
+        profile_photo_url="", id_type="", id_hash=None,
+    ))
+    log_activity(session, key, "account_registered", key, "Google sign-in with phone number")
+    session.commit()
+    session.refresh(account)
+    token = _start_session(session, account)
+    return {"token": token, "account": account_dict(account, session), "created": True}
 
 
 @router.get("/auth/me")
