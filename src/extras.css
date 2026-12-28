@@ -372,7 +372,7 @@ img, svg, video, canvas { max-width: 100%; }
 
 /* home / start screen */
 .coral-home {
-  flex: 1; min-height: 0; overflow-y: auto; display: flex; padding: 28px 24px 22px;
+  flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 28px 24px 22px;
   background: radial-gradient(circle at 50% 0%, #FFF1E8 0%, rgba(255, 255, 255, 0) 58%), #fff;
 }
 .coral-home-inner { width: min(780px, 100%); margin: auto; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center; }
