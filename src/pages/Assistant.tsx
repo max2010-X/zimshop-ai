@@ -347,47 +347,82 @@ export function Assistant() {
       commitChats([chat, ...rest]);
     };
 
-    try {
-      const response = await fetch(`${apiBase}/api/v1/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history }),
-        signal: controller.signal,
-      });
-      if (!response.ok || !response.body) throw new Error("Coral is not reachable right now.");
+    const WAKING = "Coral is waking up. One moment…";
+    const OFFLINE = "Coral could not connect. Check your internet and tap send again.";
+
+    const streamOnce = async (): Promise<"done" | "retry"> => {
+      let response: Response;
+      try {
+        response = await fetch(`${apiBase}/api/v1/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: history }),
+          signal: controller.signal,
+        });
+      } catch (err) {
+        if ((err as Error).name === "AbortError") throw err;
+        return "retry";
+      }
+      if (!response.ok || !response.body) {
+        if (response.status >= 500 || response.status === 429) return "retry";
+        failed = true;
+        update({ content: "Coral is not reachable right now. Please try again.", error: true });
+        return "done";
+      }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const parts = buffer.split("\n\n");
-        buffer = parts.pop() || "";
-        for (const part of parts) {
-          const line = part.split("\n").find((row) => row.startsWith("data:"));
-          if (!line) continue;
-          let event: { type?: string; text?: string; detail?: string; listings?: Listing[]; url?: string };
-          try {
-            event = JSON.parse(line.slice(5).trim());
-          } catch {
-            continue;
-          }
-          if (event.type === "delta" && event.text) {
-            answer += event.text;
-            update({ content: answer });
-          } else if (event.type === "image" && event.url) {
-            const lastMessage = localMessages[localMessages.length - 1];
-            update({ generated: [...(lastMessage.generated || []), event.url] });
-          } else if (event.type === "listings" && event.listings) {
-            update({ listings: event.listings });
-          } else if (event.type === "error") {
-            failed = true;
-            update({ content: event.detail || "Something went wrong. Please try again.", error: true });
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() || "";
+          for (const part of parts) {
+            const line = part.split("\n").find((row) => row.startsWith("data:"));
+            if (!line) continue;
+            let event: { type?: string; text?: string; detail?: string; listings?: Listing[]; url?: string };
+            try {
+              event = JSON.parse(line.slice(5).trim());
+            } catch {
+              continue;
+            }
+            if (event.type === "delta" && event.text) {
+              answer += event.text;
+              update({ content: answer, error: false });
+            } else if (event.type === "image" && event.url) {
+              const lastMessage = localMessages[localMessages.length - 1];
+              update({ content: answer, generated: [...(lastMessage.generated || []), event.url] });
+            } else if (event.type === "listings" && event.listings) {
+              update({ listings: event.listings });
+            } else if (event.type === "error") {
+              failed = true;
+              update({ content: event.detail || "Something went wrong. Please try again.", error: true });
+            }
           }
         }
+      } catch (err) {
+        if ((err as Error).name === "AbortError") throw err;
+        return answer ? "done" : "retry";
       }
-      if (!answer && !failed) {
+      return "done";
+    };
+
+    try {
+      let result: "done" | "retry" = "retry";
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (controller.signal.aborted) break;
+        if (attempt > 0 && !answer) update({ content: WAKING, error: false });
+        result = await streamOnce();
+        if (result === "done") break;
+        await new Promise((resolve) => window.setTimeout(resolve, 1200 * (attempt + 1)));
+      }
+      if (result === "retry" && !answer && !failed && !controller.signal.aborted) {
+        failed = true;
+        update({ content: OFFLINE, error: true });
+      }
+      if (result === "done" && !answer && !failed) {
         const lastMessage = localMessages[localMessages.length - 1];
         if (!lastMessage.generated || lastMessage.generated.length === 0) {
           update({ content: "I did not get an answer. Please try again.", error: true });
@@ -395,7 +430,7 @@ export function Assistant() {
       }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
-        update({ content: err instanceof Error ? err.message : "Could not reach Coral.", error: true });
+        update({ content: OFFLINE, error: true });
       }
     } finally {
       persist();
