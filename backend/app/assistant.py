@@ -267,13 +267,16 @@ def vision_debug(path: str = "/uploads/chat/a9c56b44b29ae2341e7f6c3a0985858f.png
     account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
     if not urls or not token or not account_id:
         return {"step": "setup", "ok": False, "has_url": bool(urls), "has_token": bool(token), "has_account": bool(account_id)}
-    model = "@cf/meta/llama-3.2-11b-vision-instruct"
-    payloads = {
-        "array": {"messages": [{"role": "user", "content": [{"type": "text", "text": "Describe this image in one sentence."}, {"type": "image_url", "image_url": {"url": urls[0]}}]}], "max_tokens": 200},
-        "string": {"messages": [{"role": "user", "content": "Describe this image in one sentence."}], "image": urls[0], "max_tokens": 200},
-    }
+    models = [
+        "@cf/llava-hf/llava-1.5-7b-hf",
+        "@cf/google/gemma-3-12b-it",
+        "@cf/meta/llama-4-scout-17b-16e-instruct",
+        "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    ]
+    payload = {"messages": [{"role": "user", "content": [{"type": "text", "text": "Describe this image in one sentence."}, {"type": "image_url", "image_url": {"url": urls[0]}}]}], "max_tokens": 200}
     out: dict = {"step": "call"}
-    for label, payload in payloads.items():
+    for model in models:
+        label = model.rsplit("/", 1)[-1]
         http_request = urlrequest.Request(
             f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}",
             data=json.dumps(payload).encode(),
@@ -283,11 +286,11 @@ def vision_debug(path: str = "/uploads/chat/a9c56b44b29ae2341e7f6c3a0985858f.png
         try:
             with urlrequest.urlopen(http_request, timeout=60) as response:
                 body = response.read().decode("utf-8", "replace")
-            out[label] = {"ok": True, "body": body[:400]}
+            out[label] = {"ok": True, "body": body[:220]}
         except urlerror.HTTPError as exc:
-            out[label] = {"ok": False, "status": exc.code, "body": exc.read().decode("utf-8", "replace")[:500]}
+            out[label] = {"ok": False, "status": exc.code, "body": exc.read().decode("utf-8", "replace")[:220]}
         except Exception as exc:  # noqa: BLE001
-            out[label] = {"ok": False, "error": str(exc)[:300]}
+            out[label] = {"ok": False, "error": str(exc)[:160]}
     return out
 
 
