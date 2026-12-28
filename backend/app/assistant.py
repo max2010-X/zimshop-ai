@@ -198,14 +198,7 @@ def stream_answer(history: list[dict[str, str]], listings: list[dict[str, Any]],
             "content": "Real listings from the ZimShop AI database for this message. Use only these items:\n" + "\n".join(context_lines),
         })
     else:
-        messages.append({
-            "role": "system",
-            "content": (
-                "The ZimShop AI search found no matching listings for this message. Do NOT name any shop, boutique, "
-                "item, price or availability. You may give general styling advice, and tell the user you did not "
-                "find matching items right now and suggest changing the size, colour, town or price."
-            ),
-        })
+        messages.append({"role": "system", "content": NO_LISTINGS_NOTE})
     messages.extend(history)
     last_error = ""
     for name, base_url, api_key, model in provider_config():
@@ -274,6 +267,13 @@ async def upload_chat_photo(image: UploadFile = File(...)) -> dict[str, str]:
     return {"url": save_upload("chat", filename, contents, image.content_type)}
 
 
+NO_LISTINGS_NOTE = (
+    "The ZimShop AI search found no matching listings for this message. Do NOT name any shop, boutique, "
+    "item, price or availability and do NOT say you found options. You may give general styling advice, "
+    "and tell the user you did not find matching items right now and suggest changing the size, colour, town or price."
+)
+
+
 def listings_context(listings: list[dict[str, Any]]) -> str:
     if not listings:
         return ""
@@ -305,7 +305,7 @@ def chat(body: ChatRequest) -> StreamingResponse:
         if listings:
             yield _sse("listings", {"listings": listings})
         if vision_images:
-            extra = listings_context(listings)
+            extra = listings_context(listings) or NO_LISTINGS_NOTE
             reply = cloudflare_vision(last_user, vision_images, SYSTEM_PROMPT, extra=extra)
             if reply:
                 for chunk in _chunks(reply):
