@@ -1,29 +1,42 @@
-import { useCallback, useEffect, useState } from "react";
-import { Heart, RefreshCw, X } from "lucide-react";
-import { api, peekCache, photoUrl } from "../api";
-import { useAuth } from "../auth";
-import { Empty, Spinner, money } from "../ui";
-import type { Listing } from "../types";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowRight, Briefcase, Footprints, Gem, LayoutGrid, Plus, RefreshCw, Search, Shirt, ShoppingBag, Sparkles, Tag } from "lucide-react";
+import { api, peekCache } from "../api";
+import { Empty, ListingCard, Spinner } from "../ui";
+import type { Listing, Meta } from "../types";
 
-const FEED_PATH = "/api/listings/feed?limit=20";
+const LISTINGS_PATH = "/api/listings?limit=100&sort=newest";
+
+const CATEGORY_ICONS: Record<string, typeof Shirt> = {
+  Dresses: Shirt,
+  Suits: Briefcase,
+  "Casual wear": LayoutGrid,
+  "Traditional wear": Gem,
+  Shoes: Footprints,
+  Bags: ShoppingBag,
+  Accessories: Sparkles,
+};
 
 export function Discover() {
-  const { account, openAuth } = useAuth();
-  const cached = peekCache<{ listings: Listing[] }>(FEED_PATH);
-  const [deck, setDeck] = useState<Listing[]>(cached?.listings || []);
-  const [loading, setLoading] = useState(!cached);
-  const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState("");
+  const cachedListings = peekCache<{ listings: Listing[] }>(LISTINGS_PATH);
+  const cachedMeta = peekCache<Meta>("/api/meta");
+  const [listings, setListings] = useState<Listing[]>(cachedListings?.listings || []);
+  const [meta, setMeta] = useState<Meta | null>(cachedMeta);
+  const [loading, setLoading] = useState(!cachedListings);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
-    if (!peekCache<{ listings: Listing[] }>(FEED_PATH)) setLoading(true);
+    if (!peekCache<{ listings: Listing[] }>(LISTINGS_PATH)) setLoading(true);
     setError("");
     try {
-      const data = await api<{ listings: Listing[] }>(FEED_PATH);
-      setDeck(data.listings);
+      const [listingsRes, metaRes] = await Promise.all([
+        api<{ listings: Listing[] }>(LISTINGS_PATH),
+        api<Meta>("/api/meta"),
+      ]);
+      setListings(listingsRes.listings);
+      setMeta(metaRes);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load the feed.");
+      setError(err instanceof Error ? err.message : "Could not load the marketplace.");
     } finally {
       setLoading(false);
     }
@@ -33,88 +46,175 @@ export function Discover() {
     void load();
   }, [load]);
 
-  const current = deck[0] || null;
+  const trending = useMemo(() => {
+    const featured = listings.filter((item) => item.featured);
+    const rest = listings.filter((item) => !item.featured);
+    return [...featured, ...rest].slice(0, 8);
+  }, [listings]);
 
-  const decide = useCallback(async (liked: boolean) => {
-    if (!current || busy) return;
-    if (!account) {
-      openAuth("register");
-      return;
-    }
-    setBusy(true);
-    try {
-      await api(`/api/listings/${current.id}/swipe`, { body: { liked } });
-      setDeck((items) => items.slice(1));
-      setToast(liked ? `Saved “${current.title}” to your rotation` : "");
-      if (liked) window.setTimeout(() => setToast(""), 1800);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save that swipe.");
-    } finally {
-      setBusy(false);
-    }
-  }, [account, busy, current, openAuth]);
+  const trendingIds = useMemo(() => new Set(trending.map((item) => item.id)), [trending]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "ArrowRight") void decide(true);
-      if (event.key === "ArrowLeft") void decide(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [decide]);
+  const deals = useMemo(
+    () => [...listings].sort((a, b) => a.price_per_day - b.price_per_day).slice(0, 8),
+    [listings],
+  );
+
+  const fresh = useMemo(
+    () => listings.filter((item) => !trendingIds.has(item.id)).slice(0, 10),
+    [listings, trendingIds],
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of listings) counts[item.category] = (counts[item.category] || 0) + 1;
+    return counts;
+  }, [listings]);
+
+  function submitSearch(event: React.FormEvent) {
+    event.preventDefault();
+    const q = query.trim();
+    window.location.hash = `browse${q ? `?q=${encodeURIComponent(q)}` : ""}`;
+  }
+
+  const categories = meta?.categories || [];
 
   return (
-    <div className="wrap discover">
-      <div className="page-head">
-        <span className="eyebrow">Your Rotation</span>
-        <h1 className="display">Swipe. Save. Wear.</h1>
-        <p className="muted">Right to save it to your wishlist. Left to pass. The deck learns your taste as you go.</p>
-      </div>
-
-      {loading ? <Spinner /> : error ? (
-        <Empty title="Feed did not load" text={error}><button className="btn btn-dark" onClick={() => void load()}>Try again</button></Empty>
-      ) : !current ? (
-        <Empty title="You've seen everything" text="New outfits arrive every day. Come back later, or browse all rentals.">
-          <div className="row center">
-            <button className="btn btn-dark" onClick={() => void load()}><RefreshCw size={16} /> Refresh deck</button>
-            <a className="btn btn-ghost" href="#/browse">Browse all</a>
+    <div className="discover-page">
+      <section className="disc-hero">
+        <div className="wrap disc-hero-inner">
+          <span className="eyebrow light"><Sparkles size={14} /> ZimShop AI marketplace</span>
+          <h1 className="display disc-hero-title">Find your next look. <em>Rent it today.</em></h1>
+          <p className="disc-hero-sub">
+            Dresses, suits, shoes and bags from real lenders across Zimbabwe.
+            Search, pick your dates and send a rental request.
+          </p>
+          <form className="disc-search" onSubmit={submitSearch}>
+            <Search size={20} />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search dresses, suits, shoes, bags, towns..."
+              aria-label="Search rentals"
+            />
+            <button className="btn btn-accent">Search</button>
+          </form>
+          <div className="disc-hero-links">
+            <a href="#/search">AI search</a>
+            <a href="#/ai">Ask Coral</a>
+            <a href="#/studio">Lend your clothes</a>
           </div>
-        </Empty>
-      ) : (
-        <div className="deck-wrap">
-          <div className="deck">
-            {deck[1] && (
-              <div className="deck-card behind" aria-hidden="true">
-                {deck[1].photos[0] && <img src={photoUrl(deck[1].photos[0])} alt="" />}
-              </div>
-            )}
-            <a className="deck-card top" href={`#/listing/${current.id}`}>
-              {current.photos[0] ? (
-                <img src={photoUrl(current.photos[0])} alt={current.title} />
-              ) : (
-                <div className="photo-fallback">No photo yet</div>
-              )}
-              <div className="deck-info">
-                <span className="price-tag big">{money(current.price_per_day)}<small>/day</small></span>
-                <h2 className="display">{current.title}</h2>
-                <p>
-                  {current.category}{current.size ? ` · Size ${current.size}` : ""}{current.colour ? ` · ${current.colour}` : ""}
-                </p>
-                <p className="small">
-                  {current.owner.name}{current.owner.verified ? " · Verified" : ""} · {current.city}
-                </p>
-              </div>
+        </div>
+      </section>
+
+      {categories.length > 0 && (
+        <section className="wrap disc-cats-wrap" aria-label="Categories">
+          <div className="disc-cats">
+            {categories.map((category) => {
+              const Icon = CATEGORY_ICONS[category] || Tag;
+              const count = categoryCounts[category] || 0;
+              return (
+                <a key={category} className="disc-cat" href={`#/browse?category=${encodeURIComponent(category)}`}>
+                  <span className="disc-cat-icon"><Icon size={22} /></span>
+                  <b>{category}</b>
+                  <span className="disc-cat-count">{count} item{count === 1 ? "" : "s"}</span>
+                </a>
+              );
+            })}
+            <a className="disc-cat" href="#/browse">
+              <span className="disc-cat-icon"><LayoutGrid size={22} /></span>
+              <b>All rentals</b>
+              <span className="disc-cat-count">{listings.length} item{listings.length === 1 ? "" : "s"}</span>
             </a>
           </div>
-          <div className="deck-actions">
-            <button className="round-btn pass" onClick={() => void decide(false)} disabled={busy} aria-label="Pass"><X size={26} /></button>
-            <a className="btn btn-ghost" href={`#/listing/${current.id}`}>View & rent</a>
-            <button className="round-btn like" onClick={() => void decide(true)} disabled={busy} aria-label="Like and save"><Heart size={24} fill="currentColor" /></button>
-          </div>
-          <p className="tiny muted center">{deck.length} item{deck.length === 1 ? "" : "s"} left · use ← and → keys</p>
-        </div>
+        </section>
       )}
-      {toast && <div className="toast">{toast}</div>}
+
+      {loading && listings.length === 0 ? (
+        <div className="wrap"><Spinner /></div>
+      ) : error && listings.length === 0 ? (
+        <div className="wrap disc-section">
+          <Empty title="Marketplace did not load" text={error}>
+            <button className="btn btn-dark" onClick={() => void load()}><RefreshCw size={16} /> Try again</button>
+          </Empty>
+        </div>
+      ) : listings.length === 0 ? (
+        <div className="wrap disc-section">
+          <Empty title="No rentals yet" text="When lenders post their first pieces, they will show here with prices, deals and trending picks.">
+            <a className="btn btn-dark" href="#/studio"><Plus size={16} /> List the first item</a>
+          </Empty>
+        </div>
+      ) : (
+        <>
+          <section className="wrap disc-section" aria-label="Deals">
+            <div className="disc-head">
+              <div>
+                <span className="disc-kicker"><Tag size={13} /> Deals</span>
+                <h2 className="display">Lowest prices right now</h2>
+                <p className="muted small">Real daily prices from lenders across Zimbabwe. Tap an item to check dates and send a request.</p>
+              </div>
+              <a className="link-more" href="#/browse">Browse all <ArrowRight size={15} /></a>
+            </div>
+            <div className="rail">
+              {deals.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
+            </div>
+          </section>
+
+          <section className="wrap disc-section" aria-label="Trending now">
+            <div className="disc-head">
+              <div>
+                <span className="disc-kicker"><Sparkles size={13} /> Trending</span>
+                <h2 className="display">Trending now</h2>
+                <p className="muted small">Featured pieces and new arrivals from real lenders.</p>
+              </div>
+              <a className="link-more" href="#/browse">See all <ArrowRight size={15} /></a>
+            </div>
+            <div className="grid">
+              {trending.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
+            </div>
+          </section>
+
+          {fresh.length > 0 && (
+            <section className="wrap disc-section" aria-label="New arrivals">
+              <div className="disc-head">
+                <div>
+                  <span className="disc-kicker"><Sparkles size={13} /> New in</span>
+                  <h2 className="display">New arrivals</h2>
+                  <p className="muted small">The latest items listed on ZimShop AI.</p>
+                </div>
+                <a className="link-more" href="#/browse">Browse all <ArrowRight size={15} /></a>
+              </div>
+              <div className="rail">
+                {fresh.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      <section className="wrap disc-section" aria-label="How ZimShop AI works">
+        <div className="disc-trust">
+          <div>
+            <b>Verified lenders</b>
+            <span className="muted">Lenders can verify their ID. Look for the Verified badge on items and profiles.</span>
+          </div>
+          <div>
+            <b>Real dates, real stock</b>
+            <span className="muted">Every item has its own calendar. Taken dates join a waiting queue.</span>
+          </div>
+          <div>
+            <b>No online payments</b>
+            <span className="muted">ZimShop AI does not take payments. Agree rent and deposit directly with the owner.</span>
+          </div>
+        </div>
+
+        <div className="disc-cta">
+          <div>
+            <h2>Have clothes to lend?</h2>
+            <p>List a piece in Studio. You set the daily price, the deposit and how renters get it.</p>
+          </div>
+          <a className="btn btn-accent" href="#/studio"><Plus size={16} /> Open Studio</a>
+        </div>
+      </section>
     </div>
   );
 }
