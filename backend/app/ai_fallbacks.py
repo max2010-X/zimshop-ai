@@ -1,34 +1,150 @@
-"""Fallback AI providers that do not stream: Cloudflare Workers AI and Gemini."""
+"""Fallback AI providers that do not stream: Cloudflare Workers AI and Gemini.
+
+Cloudflare Workers AI also reads attached photos and creates outfit images.
+"""
 from __future__ import annotations
 
+import base64
 import json
 import os
+import secrets
+from urllib import error, request
 
-from urllib import request
+from .media_store import save_upload
 
-from .ai_providers import SYSTEM_PROMPT
+# Strong model first, then the small model as a safety net.
+CLOUDFLARE_TEXT_MODELS = (
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "@cf/meta/llama-3.1-8b-instruct",
+)
+CLOUDFLARE_VISION_MODELS = (
+    "@cf/meta/llama-3.2-11b-vision-instruct",
+    "@cf/llava-hf/llava-1.5-7b-hf",
+)
+CLOUDFLARE_IMAGE_MODELS = (
+    "@cf/black-forest-labs/flux-1-schnell",
+    "@cf/stabilityai/stable-diffusion-xl-base-1.0",
+)
 
 
-def cloudflare_reply(messages: list[dict[str, str]]) -> str | None:
+def _cloudflare_credentials() -> tuple[str, str] | None:
     token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
     account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
     if not token or not account_id:
         return None
-    payload = {"messages": messages, "temperature": 0.6}
-    model = os.getenv("CLOUDFLARE_MODEL", "@cf/meta/llama-3.1-8b-instruct").strip()
+    return token, account_id
+
+
+def _cloudflare_run(model: str, payload: dict, timeout: int = 75) -> tuple[bytes, str] | None:
+    creds = _cloudflare_credentials()
+    if creds is None:
+        return None
+    token, account_id = creds
     http_request = request.Request(
         f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}",
         data=json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         method="POST",
     )
-    with request.urlopen(http_request, timeout=60) as response:
-        body = json.loads(response.read().decode())
-    text = body.get("result", {}).get("response")
-    return text if isinstance(text, str) and text.strip() else None
+    try:
+        with request.urlopen(http_request, timeout=timeout) as response:
+            return response.read(), response.headers.get("Content-Type", "")
+    except (error.HTTPError, error.URLError, OSError, TimeoutError):
+        return None
 
 
-def gemini_reply(messages: list[dict[str, str]]) -> str | None:
+def _cloudflare_text(body: bytes) -> str | None:
+    try:
+        data = json.loads(body.decode("utf-8", "replace"))
+    except ValueError:
+        return None
+    result = data.get("result") if isinstance(data, dict) else None
+    text = result.get("response") if isinstance(result, dict) else None
+    return text.strip() if isinstance(text, str) and text.strip() else None
+
+
+def cloudflare_reply(messages: list[dict], max_tokens: int = 1400) -> str | None:
+    env_model = os.getenv("CLOUDFLARE_MODEL", "").strip()
+    models = ([env_model] if env_model else []) + [m for m in CLOUDFLARE_TEXT_MODELS if m != env_model]
+    for model in models:
+        found = _cloudflare_run(model, {"messages": messages, "temperature": 0.6, "max_tokens": max_tokens})
+        if found is None:
+            continue
+        text = _cloudflare_text(found[0])
+        if text:
+            return text
+    return None
+
+
+def cloudflare_vision(message: str, image_urls: list[str], system_prompt: str, extra: str = "", max_tokens: int = 1200) -> str | None:
+    """Read attached outfit photos and answer the user's question about them."""
+    if not image_urls:
+        return None
+    env_model = os.getenv("CLOUDFLARE_VISION_MODEL", "").strip()
+    models = ([env_model] if env_model else []) + [m for m in CLOUDFLARE_VISION_MODELS if m != env_model]
+    content: list[dict] = [{"type": "text", "text": message or "Describe this outfit and how I can style it."}]
+    for url in image_urls:
+        content.append({"type": "image_url", "image_url": {"url": url}})
+    system = system_prompt + ("\n" + extra if extra else "")
+    payload = {
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": content},
+        ],
+        "temperature": 0.5,
+        "max_tokens": max_tokens,
+    }
+    for model in models:
+        found = _cloudflare_run(model, payload, timeout=90)
+        if found is None:
+            continue
+        text = _cloudflare_text(found[0])
+        if text:
+            return text
+    return None
+
+
+def generate_outfit_image(prompt: str) -> str | None:
+    """Create an outfit image and return its saved /uploads link."""
+    creds = _cloudflare_credentials()
+    if creds is None or not prompt.strip():
+        return None
+    env_model = os.getenv("CLOUDFLARE_IMAGE_MODEL", "").strip()
+    models = ([env_model] if env_model else []) + [m for m in CLOUDFLARE_IMAGE_MODELS if m != env_model]
+    clean = prompt.strip()[:400]
+    for model in models:
+        payload: dict = {"prompt": clean}
+        if "flux" in model:
+            payload["steps"] = 4
+        found = _cloudflare_run(model, payload, timeout=90)
+        if found is None:
+            continue
+        raw, content_type = found
+        data: bytes | None = None
+        if content_type.startswith("image/"):
+            data = raw
+        else:
+            try:
+                body = json.loads(raw.decode("utf-8", "replace"))
+            except ValueError:
+                body = None
+            image = body.get("result", {}).get("image") if isinstance(body, dict) else None
+            if isinstance(image, str) and image:
+                if image.startswith("data:") and "," in image:
+                    image = image.split(",", 1)[1]
+                try:
+                    data = base64.b64decode(image)
+                except (ValueError, TypeError):
+                    data = None
+        if data and len(data) > 1000:
+            ext = ".png" if data.startswith(b"\x89PNG") else ".jpg"
+            mime = "image/png" if ext == ".png" else "image/jpeg"
+            filename = f"coral-{secrets.token_hex(12)}{ext}"
+            return save_upload("coral", filename, data, mime)
+    return None
+
+
+def gemini_reply(messages: list[dict]) -> str | None:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         return None
@@ -38,13 +154,20 @@ def gemini_reply(messages: list[dict[str, str]]) -> str | None:
     except ImportError:
         return None
 
-    contents = [
-        types.Content(
-            role="user" if message["role"] == "user" else "model",
-            parts=[types.Part(text=message["content"])],
+    from .ai_providers import SYSTEM_PROMPT
+
+    contents = []
+    for message in messages:
+        if message["role"] == "system":
+            continue
+        contents.append(
+            types.Content(
+                role="user" if message["role"] == "user" else "model",
+                parts=[types.Part(text=message["content"])],
+            )
         )
-        for message in messages
-    ]
+    if not contents:
+        return None
     client = genai.Client(api_key=api_key)
     model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
     response = client.models.generate_content(
@@ -53,7 +176,8 @@ def gemini_reply(messages: list[dict[str, str]]) -> str | None:
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
             temperature=0.6,
+            max_output_tokens=1600,
         ),
     )
     text = getattr(response, "text", None)
-    return text if isinstance(text, str) and text.strip() else None
+    return text.strip() if isinstance(text, str) and text.strip() else None

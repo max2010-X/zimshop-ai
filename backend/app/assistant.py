@@ -6,6 +6,7 @@ so the model never has to invent items, prices or availability.
 """
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -13,16 +14,14 @@ import re
 import secrets
 from typing import Any, Iterator
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
 
-from .accounts import require_account
-from .ai_fallbacks import cloudflare_reply, gemini_reply
+from .ai_fallbacks import cloudflare_reply, cloudflare_vision, gemini_reply, generate_outfit_image
 from .ai_providers import SYSTEM_PROMPT, _openai_stream, ai_is_configured, provider_config
-from .database import SessionLocal, get_session
-from .media_store import save_upload
+from .database import SessionLocal
+from .media_store import read_upload, save_upload
 from .rental import _heuristic_search, listing_dict, query_listings
 
 router = APIRouter(tags=["assistant"])
@@ -31,30 +30,75 @@ logger = logging.getLogger(__name__)
 MAX_MESSAGES = 40
 MAX_CHARS = 8000
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
+MAX_ATTACHED_IMAGES = 2
 IMAGE_TYPES = {
     "image/jpeg": (".jpg", lambda data: data.startswith(b"\xff\xd8\xff")),
     "image/png": (".png", lambda data: data.startswith(b"\x89PNG\r\n\x1a\n")),
     "image/webp": (".webp", lambda data: len(data) >= 12 and data[4:8] == b"WEBP"),
 }
+IMAGE_PROMPT_RE = re.compile(
+    r"\b(generate|create|make|draw|design|render|paint)\b[^.?!\n]{0,60}?"
+    r"\b(image|picture|pic|photo|illustration|artwork|mood ?board|look ?book|outfit image|outfit picture|outfit photo)\b",
+    re.I,
+)
+IMAGE_STRIP_RE = re.compile(
+    r"^(please\s+)?(can you\s+)?(could you\s+)?(help me\s+)?(to\s+)?"
+    r"(generate|create|make|draw|design|render|paint)\s+(me\s+)?"
+    r"(an?\s+|some\s+)?(high[ -]?quality\s+|realistic\s+|detailed\s+|professional\s+|beautiful\s+)?"
+    r"(image|picture|pic|photo|illustration|artwork)\s*(of|showing|for|with)?\s*",
+    re.I,
+)
 
 
 class ChatMessage(BaseModel):
     role: str
     content: str
+    images: list[str] = Field(default_factory=list, max_length=4)
 
 
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=MAX_MESSAGES)
 
 
-def clean_messages(messages: list[ChatMessage]) -> list[dict[str, str]]:
-    cleaned: list[dict[str, str]] = []
+def clean_messages(messages: list[ChatMessage]) -> list[dict[str, Any]]:
+    cleaned: list[dict[str, Any]] = []
     for message in messages[-MAX_MESSAGES:]:
         role = message.role if message.role in {"user", "assistant"} else "user"
         content = message.content.strip()[:MAX_CHARS]
-        if content:
-            cleaned.append({"role": role, "content": content})
+        images = [
+            url.strip() for url in (message.images or [])
+            if isinstance(url, str) and url.strip().startswith("/uploads/chat/")
+        ][:MAX_ATTACHED_IMAGES]
+        if content or (role == "user" and images):
+            cleaned.append({"role": role, "content": content or "Look at this outfit photo.", "images": images if role == "user" else []})
     return cleaned
+
+
+def load_chat_images(urls: list[str]) -> list[str]:
+    """Turn saved chat uploads into data URLs the vision model can read."""
+    out: list[str] = []
+    for url in urls[:MAX_ATTACHED_IMAGES]:
+        found = read_upload(url[len("/uploads/"):])
+        if not found:
+            continue
+        data, content_type = found
+        if content_type not in IMAGE_TYPES or not data or len(data) > MAX_IMAGE_SIZE:
+            continue
+        out.append(f"data:{content_type};base64,{base64.b64encode(data).decode()}")
+    return out
+
+
+def image_prompt_from(message: str) -> str:
+    """Return an image prompt when the user asks Coral to create a picture."""
+    if not message or not IMAGE_PROMPT_RE.search(message):
+        return ""
+    prompt = IMAGE_STRIP_RE.sub("", message.strip()).strip(" .?!\n\t")
+    if not prompt:
+        prompt = "stylish outfit for a special occasion"
+    return (
+        f"Fashion lookbook photo of {prompt}. Full outfit on a clean studio background, "
+        "soft natural light, sharp fabric detail, photorealistic, high resolution, no text, no watermark."
+    )[:400]
 
 
 def _sse(event: str, data: dict) -> str:
@@ -140,8 +184,8 @@ def rules_reply(message: str, listings: list[dict[str, Any]]) -> str:
     return text
 
 
-def stream_answer(history: list[dict[str, str]], listings: list[dict[str, Any]]) -> Iterator[str]:
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+def stream_answer(history: list[dict[str, str]], listings: list[dict[str, Any]], extra_system: str = "") -> Iterator[str]:
+    messages = [{"role": "system", "content": SYSTEM_PROMPT + ("\n\n" + extra_system if extra_system else "")}]
     if listings:
         context_lines = [
             f"- {item['id']}: {item['title']}, ${item['price_per_day']:.0f} a day, deposit ${item['deposit_amount']:.0f}, "
@@ -207,8 +251,7 @@ def chat_status() -> dict[str, str | bool]:
 
 
 @router.post("/api/v1/chat/photo", status_code=status.HTTP_201_CREATED)
-async def upload_chat_photo(image: UploadFile = File(...), request: Request = None, session: Session = Depends(get_session)) -> dict[str, str]:
-    require_account(request, session)
+async def upload_chat_photo(image: UploadFile = File(...)) -> dict[str, str]:
     image_type = IMAGE_TYPES.get(image.content_type or "")
     if image_type is None:
         raise HTTPException(status_code=415, detail="Upload a JPEG, PNG or WebP photo.")
@@ -222,17 +265,54 @@ async def upload_chat_photo(image: UploadFile = File(...), request: Request = No
     return {"url": save_upload("chat", filename, contents, image.content_type)}
 
 
+def listings_context(listings: list[dict[str, Any]]) -> str:
+    if not listings:
+        return ""
+    lines = [
+        f"- {item['id']}: {item['title']}, ${item['price_per_day']:.0f} a day, deposit ${item['deposit_amount']:.0f}, "
+        f"{item['category']}, size {item['size'] or 'n/a'}, {item['colour']}, {item['city']} {item['suburb']}, "
+        f"owner {item['owner']['name']} ({item['owner']['kind_label']})"
+        for item in listings
+    ]
+    return (
+        "Real listings from the ZimShop AI database for this message. Use only these items for prices, "
+        "owners and availability; you may add general styling advice:\n" + "\n".join(lines)
+    )
+
+
 @router.post("/api/v1/chat")
 def chat(body: ChatRequest) -> StreamingResponse:
-    history = clean_messages(body.messages)
-    if not history:
-        history = [{"role": "user", "content": "Hello"}]
-    last_user = next((item["content"] for item in reversed(history) if item["role"] == "user"), "")
+    cleaned = clean_messages(body.messages)
+    if not cleaned:
+        cleaned = [{"role": "user", "content": "Hello", "images": []}]
+    history = [{"role": item["role"], "content": item["content"]} for item in cleaned]
+    last = next((item for item in reversed(cleaned) if item["role"] == "user"), cleaned[-1])
+    last_user = last["content"]
     listings, _summary = find_listings(last_user)
+    vision_images = load_chat_images(last.get("images") or [])
+    image_prompt = image_prompt_from(last_user)
 
     def stream() -> Iterator[str]:
         if listings:
             yield _sse("listings", {"listings": listings})
+        if vision_images:
+            extra = listings_context(listings)
+            reply = cloudflare_vision(last_user, vision_images, SYSTEM_PROMPT, extra=extra)
+            if reply:
+                for chunk in _chunks(reply):
+                    yield _sse("delta", {"text": chunk})
+                yield _sse("done", {"provider": "Cloudflare Vision"})
+                return
+        if image_prompt:
+            url = generate_outfit_image(image_prompt)
+            if url:
+                yield _sse("image", {"url": url, "prompt": image_prompt})
+                note = (
+                    f"An outfit image was created and is shown above your reply. "
+                    f"Give a short friendly caption for it with 2-3 styling tips. Do not say you cannot make images."
+                )
+                yield from stream_answer(history, listings, extra_system=note)
+                return
         yield from stream_answer(history, listings)
 
     return StreamingResponse(

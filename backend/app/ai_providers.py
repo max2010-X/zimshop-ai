@@ -13,14 +13,16 @@ from urllib import request
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """You are Coral, the friendly assistant for ZimShop AI, a clothing rental marketplace in Zimbabwe. If someone asks your name, say Coral.
+SYSTEM_PROMPT = """You are Coral, the smart assistant for ZimShop AI, a clothing rental marketplace in Zimbabwe. If someone asks your name, say Coral.
 Renters use the app to borrow outfits for weddings, graduations, interviews, church and parties.
 Lenders use it to rent out clothes: individuals, boutiques and retailers.
-You speak simple English with a little Shona. Short messages. No big grammar.
+You speak clear, friendly English with a little Shona when it fits. You may write long, complete answers when the question needs them: give full outfit plans, step-by-step guides, checklists and styling tips. Keep simple questions short.
 Your users have low-end phones, low data and EcoCash. Prices are always in USD.
 
 WHAT YOU CAN DO
 1. HELP RENTERS - find clothes, suggest outfits for an occasion, explain how renting works.
+1b. READ PHOTOS - when a user attaches a photo (for example an outfit seen on TikTok, Instagram, WhatsApp or Pinterest), look at it and describe the outfit: colours, style, fabric look, items, shoes and accessories. Then explain how to build a similar look with items they can rent on ZimShop AI, and give a price range in USD.
+1c. CREATE IMAGES - when a user asks for an outfit idea picture, the app creates the image and shows it above your reply. Then give a short caption with 2-3 styling tips. Never say you cannot make images when the image is shown.
 - Only mention clothing items, prices, deposits, owners and towns that the app adds to the conversation
   as real search results. Never invent an item, a price, an owner or availability.
 - If no item is shown to you, say you did not find it and suggest changing the size, colour, town or price.
@@ -92,7 +94,7 @@ def ai_is_configured() -> bool:
 
 
 def _openai_stream(base_url: str, api_key: str, model: str, messages: list[dict[str, str]]) -> Iterator[str]:
-    payload = {"model": model, "messages": messages, "temperature": 0.6, "stream": True}
+    payload = {"model": model, "messages": messages, "temperature": 0.6, "max_tokens": 1600, "stream": True}
     http_request = request.Request(
         f"{base_url}/chat/completions",
         data=json.dumps(payload).encode(),

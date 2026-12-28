@@ -1,32 +1,53 @@
 import { useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ArrowUp, Menu, Pin, PinOff, Plus, RotateCcw, Ruler, Search, Shirt, SquarePen, Tag, Trash2, Wallet, X } from "lucide-react";
+import {
+  ArrowUp, Camera, Image as ImageIcon, Menu, Paperclip, Pin, PinOff, Plus, Search,
+  Shirt, Sparkles, SquarePen, Tag, Trash2, Wallet, X,
+} from "lucide-react";
 import { api, apiBase, photoUrl } from "../api";
 import { Spinner, money } from "../ui";
 import type { Listing } from "../types";
 
-type Message = { role: "user" | "assistant"; content: string; listings?: Listing[]; error?: boolean };
+type Message = {
+  role: "user" | "assistant";
+  content: string;
+  listings?: Listing[];
+  error?: boolean;
+  images?: string[];
+  generated?: string[];
+};
 type Chat = { id: string; title: string; updated_at: number; messages: Message[] };
+type Attachment = { id: string; name: string; preview: string; file: File };
 
 const CHATS_KEY = "zimshop.ai.chats.v1";
 const PINS_KEY = "zimshop.ai.pins.v1";
+const MAX_ATTACHMENTS = 2;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const STARTERS: { label: string; icon: LucideIcon; prompt: string }[] = [
-  { label: "Wedding outfit", icon: Shirt, prompt: "Suggest an outfit for a wedding under $40 a day" },
+  { label: "Wedding outfit", icon: Shirt, prompt: "Suggest a full outfit for a wedding under $40 a day" },
   { label: "Find an item", icon: Search, prompt: "Red dress under $15 a day in Harare this weekend" },
+  { label: "Create a look", icon: ImageIcon, prompt: "Generate an outfit image for a garden wedding under $40 a day" },
+  { label: "Style a photo", icon: Camera, prompt: "I attached an outfit from TikTok. Describe it and find a similar look to rent." },
   { label: "Deposits", icon: Wallet, prompt: "How does the deposit work?" },
-  { label: "Returns", icon: RotateCcw, prompt: "How do I return an item?" },
   { label: "Lend & earn", icon: Tag, prompt: "How do I lend my clothes and earn?" },
-  { label: "Size help", icon: Ruler, prompt: "How do I choose the right size for a dress?" },
+];
+
+const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
+  { icon: Shirt, title: "Outfit plans", body: "Tell Coral the event, budget and town. Get a full look, sizes and real items to rent." },
+  { icon: Camera, title: "Style a photo", body: "Attach a screenshot from TikTok, Instagram or WhatsApp. Coral names the pieces and finds a similar look." },
+  { icon: ImageIcon, title: "Create outfit images", body: "Ask for a look and Coral makes a high-quality outfit picture you can save and share." },
+  { icon: Sparkles, title: "Lend with tips", body: "Get pricing, photo and description help to rent your clothes faster." },
 ];
 
 const GREETING: Message = {
   role: "assistant",
-  content: "Hi! I am Coral, the ZimShop AI rental assistant. I help you find outfits to rent, suggest looks for an occasion and explain how renting works in Zimbabwe.\n\nAsk me anything about renting or lending clothes. Tap Pin on any item to keep it here.",
+  content: "Hi! I am Coral, the ZimShop AI rental assistant. I help you find outfits to rent, suggest looks for an occasion and explain how renting works in Zimbabwe.\n\nAsk me anything about renting or lending clothes. Attach a photo with the paperclip to find a similar look. Tap Pin on any item to keep it here.",
 };
 
 function isStoredGreeting(message: Message, index: number): boolean {
-  if (index !== 0 || message.role !== "assistant" || message.listings?.length) return false;
+  if (index !== 0 || message.role !== "assistant" || message.listings?.length || message.generated?.length) return false;
   return message.content === GREETING.content || message.content.startsWith("Hi! I am ZimShop AI") || message.content.startsWith("Hi! I am Coral");
 }
 
@@ -71,6 +92,13 @@ function timeLabel(ts: number): string {
   return date.toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
+async function uploadChatPhoto(file: File): Promise<string> {
+  const body = new FormData();
+  body.append("image", file);
+  const data = await api<{ url: string }>("/api/v1/chat/photo", { method: "POST", body });
+  return data.url;
+}
+
 function PinListing({ listing, pinned, onToggle }: { listing: Listing; pinned: boolean; onToggle: (listing: Listing) => void }) {
   return (
     <div className="ai-listing">
@@ -107,10 +135,13 @@ export function Assistant() {
   const [pins, setPins] = useState<Listing[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [input, setInput] = useState("");
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [attachError, setAttachError] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ configured: boolean; provider: string } | null>(null);
   const [sideOpen, setSideOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -153,6 +184,14 @@ export function Assistant() {
     setChats(next);
   }
 
+  function clearAttachments() {
+    setAttachments((current) => {
+      current.forEach((item) => URL.revokeObjectURL(item.preview));
+      return [];
+    });
+    setAttachError("");
+  }
+
   function openChat(id: string) {
     const chat = chatsRef.current.find((item) => item.id === id);
     if (!chat) return;
@@ -161,6 +200,7 @@ export function Assistant() {
     activeIdRef.current = id;
     setMessages(chat.messages.length ? chat.messages : [GREETING]);
     setInput("");
+    clearAttachments();
     setPlusOpen(false);
     setSideOpen(false);
   }
@@ -171,6 +211,7 @@ export function Assistant() {
     activeIdRef.current = null;
     setMessages([GREETING]);
     setInput("");
+    clearAttachments();
     setPlusOpen(false);
     setSideOpen(false);
     inputRef.current?.focus();
@@ -196,22 +237,74 @@ export function Assistant() {
     ));
   }
 
+  function addFiles(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setAttachError("");
+    const next: Attachment[] = [];
+    for (const file of Array.from(list)) {
+      if (attachments.length + next.length >= MAX_ATTACHMENTS) {
+        setAttachError(`You can attach up to ${MAX_ATTACHMENTS} photos.`);
+        break;
+      }
+      if (!PHOTO_TYPES.includes(file.type)) {
+        setAttachError("Attach a JPEG, PNG or WebP photo.");
+        continue;
+      }
+      if (file.size > MAX_PHOTO_BYTES) {
+        setAttachError("Each photo must be 5 MB or smaller.");
+        continue;
+      }
+      next.push({ id: newId(), name: file.name, preview: URL.createObjectURL(file), file });
+    }
+    if (next.length) setAttachments((current) => [...current, ...next].slice(0, MAX_ATTACHMENTS));
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  function removeAttachment(id: string) {
+    setAttachments((current) => {
+      const found = current.find((item) => item.id === id);
+      if (found) URL.revokeObjectURL(found.preview);
+      return current.filter((item) => item.id !== id);
+    });
+  }
+
   async function send(raw: string) {
     const text = raw.trim();
-    if (!text || busy) return;
-    const userMessage: Message = { role: "user", content: text };
-    const base = [...messages, userMessage].filter((item) => !item.error);
-    const history = base.map(({ role, content }) => ({ role, content }));
-    let localMessages: Message[] = [...base, { role: "assistant", content: "" }];
-    setMessages(localMessages);
+    const files = attachments;
+    if ((!text && files.length === 0) || busy) return;
+    const content = text || "Look at this outfit photo. Describe it and find a similar look to rent.";
+    const userMessage: Message = { role: "user", content, images: [] };
+    setBusy(true);
     setInput("");
     setPlusOpen(false);
     setSideOpen(false);
-    setBusy(true);
+
+    const uploaded: string[] = [];
+    try {
+      for (const item of files) uploaded.push(await uploadChatPhoto(item.file));
+    } catch (err) {
+      setBusy(false);
+      setMessages([
+        ...messages,
+        { role: "assistant", content: err instanceof Error ? err.message : "Could not upload that photo.", error: true },
+      ]);
+      return;
+    }
+    if (uploaded.length) userMessage.images = uploaded;
+    if (files.length) clearAttachments();
+
+    const base = [...messages, userMessage].filter((item) => !item.error);
+    const history = base.map((item) => (
+      item.role === "user"
+        ? { role: item.role, content: item.content, images: item.images || [] }
+        : { role: item.role, content: item.content }
+    ));
+    let localMessages: Message[] = [...base, { role: "assistant", content: "" }];
+    setMessages(localMessages);
 
     const existing = activeIdRef.current ? chatsRef.current.find((item) => item.id === activeIdRef.current) : null;
     const chatId = existing ? existing.id : newId();
-    const title = existing ? existing.title : text.slice(0, 60);
+    const title = existing ? existing.title : content.slice(0, 60);
     if (!existing) {
       setActiveId(chatId);
       activeIdRef.current = chatId;
@@ -229,8 +322,7 @@ export function Assistant() {
 
     const persist = () => {
       const cleaned = localMessages
-        .filter((item) => item.content || (item.listings && item.listings.length > 0))
-        .map((item) => (item.error ? { ...item } : item));
+        .filter((item) => item.content || (item.listings && item.listings.length > 0) || (item.generated && item.generated.length > 0));
       const chat: Chat = { id: chatId, title, updated_at: Date.now(), messages: cleaned.length ? cleaned : [GREETING] };
       const rest = chatsRef.current.filter((item) => item.id !== chatId);
       commitChats([chat, ...rest]);
@@ -256,7 +348,7 @@ export function Assistant() {
         for (const part of parts) {
           const line = part.split("\n").find((row) => row.startsWith("data:"));
           if (!line) continue;
-          let event: { type?: string; text?: string; detail?: string; listings?: Listing[] };
+          let event: { type?: string; text?: string; detail?: string; listings?: Listing[]; url?: string };
           try {
             event = JSON.parse(line.slice(5).trim());
           } catch {
@@ -265,6 +357,9 @@ export function Assistant() {
           if (event.type === "delta" && event.text) {
             answer += event.text;
             update({ content: answer });
+          } else if (event.type === "image" && event.url) {
+            const lastMessage = localMessages[localMessages.length - 1];
+            update({ generated: [...(lastMessage.generated || []), event.url] });
           } else if (event.type === "listings" && event.listings) {
             update({ listings: event.listings });
           } else if (event.type === "error") {
@@ -273,7 +368,12 @@ export function Assistant() {
           }
         }
       }
-      if (!answer && !failed) update({ content: "I did not get an answer. Please try again.", error: true });
+      if (!answer && !failed) {
+        const lastMessage = localMessages[localMessages.length - 1];
+        if (!lastMessage.generated || lastMessage.generated.length === 0) {
+          update({ content: "I did not get an answer. Please try again.", error: true });
+        }
+      }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         update({ content: err instanceof Error ? err.message : "Could not reach Coral.", error: true });
@@ -290,8 +390,20 @@ export function Assistant() {
   const isHome = visibleMessages.length === 0 && !busy;
 
   function composer(variant: "home" | "dock") {
+    const canSend = !busy && (input.trim().length > 0 || attachments.length > 0);
     return (
       <form className={`coral-composer ${variant}`} onSubmit={(event) => { event.preventDefault(); void send(input); }}>
+        {attachments.length > 0 && (
+          <div className="coral-attachments">
+            {attachments.map((item) => (
+              <div className="coral-attachment" key={item.id}>
+                <img src={item.preview} alt={item.name} />
+                <button type="button" onClick={() => removeAttachment(item.id)} aria-label={`Remove ${item.name}`}><X size={13} /></button>
+              </div>
+            ))}
+          </div>
+        )}
+        {attachError && <div className="coral-attach-error">{attachError}</div>}
         <textarea
           ref={inputRef}
           value={input}
@@ -305,9 +417,27 @@ export function Assistant() {
           }}
           placeholder="Ask Coral about outfits, sizes, deposits or lending…"
           aria-label="Message Coral"
-          maxLength={1000}
+          maxLength={2000}
         />
         <div className="coral-composer-bottom">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            hidden
+            onChange={(event) => addFiles(event.target.files)}
+          />
+          <button
+            type="button"
+            className="coral-plus coral-attach"
+            aria-label="Attach a photo"
+            title="Attach a photo"
+            disabled={busy}
+            onClick={() => fileRef.current?.click()}
+          >
+            <Paperclip size={17} />
+          </button>
           <div className="coral-plus-wrap">
             <button
               type="button"
@@ -321,7 +451,7 @@ export function Assistant() {
             {plusOpen && (
               <div className="coral-plus-menu" role="menu">
                 <div className="coral-plus-label">Try asking</div>
-                {STARTERS.slice(0, 4).map((item) => {
+                {STARTERS.slice(0, 5).map((item) => {
                   const Icon = item.icon;
                   return (
                     <button
@@ -341,8 +471,8 @@ export function Assistant() {
               </div>
             )}
           </div>
-          <span className="coral-composer-hint">Enter to send</span>
-          <button type="submit" className="coral-send" disabled={busy || !input.trim()} aria-label="Send message">
+          <span className="coral-composer-hint">Enter to send · Shift + Enter for a new line</span>
+          <button type="submit" className="coral-send" disabled={!canSend} aria-label="Send message">
             <ArrowUp size={19} />
           </button>
         </div>
@@ -429,9 +559,10 @@ export function Assistant() {
           {isHome ? (
             <div className="coral-home">
               <div className="coral-home-inner">
+                <span className="coral-hero-badge"><Sparkles size={13} /> ZimShop AI assistant</span>
                 <img src="/favicon-192.png" alt="" className="coral-hero-logo" />
                 <h1 className="coral-hello">Hi, I&apos;m <em>Coral</em></h1>
-                <p className="coral-hello-sub">Your ZimShop AI rental assistant. Ask me to find an outfit, explain a rule, or help you lend.</p>
+                <p className="coral-hello-sub">Your ZimShop AI rental assistant. Ask me to find an outfit, check a photo from social media, create a look image, or explain a rule.</p>
                 {composer("home")}
                 <div className="coral-starters">
                   {STARTERS.map((item) => {
@@ -443,6 +574,23 @@ export function Assistant() {
                       </button>
                     );
                   })}
+                </div>
+                <div className="coral-features">
+                  {FEATURES.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div className="coral-feature" key={item.title}>
+                        <span className="coral-feature-icon"><Icon size={17} /></span>
+                        <b>{item.title}</b>
+                        <span>{item.body}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="coral-how">
+                  <span><b>1.</b> Tell Coral the event, budget or size.</span>
+                  <span><b>2.</b> Attach a photo or ask for a look image.</span>
+                  <span><b>3.</b> Pin real items and book with the owner.</span>
                 </div>
                 {pinnedRail}
                 {status && !status.configured && (
@@ -458,6 +606,30 @@ export function Assistant() {
                   <div key={index} className={`coral-msg ${message.role}${message.error ? " error" : ""}`}>
                     {message.role === "assistant" && <img className="coral-msg-logo" src="/favicon-192.png" alt="" />}
                     <div className="msg-body">
+                      {message.images && message.images.length > 0 && (
+                        <div className="coral-msg-imgs">
+                          {message.images.map((url, imageIndex) => (
+                            <a key={imageIndex} href={photoUrl(url)} target="_blank" rel="noreferrer">
+                              <img src={photoUrl(url)} alt="Attached photo" loading="lazy" />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                      {message.generated && message.generated.length > 0 && (
+                        <div className="coral-gen">
+                          {message.generated.map((url, imageIndex) => (
+                            <figure key={imageIndex}>
+                              <a href={photoUrl(url)} target="_blank" rel="noreferrer">
+                                <img src={photoUrl(url)} alt="Outfit image from Coral" loading="lazy" />
+                              </a>
+                              <figcaption>
+                                <span>Made by Coral</span>
+                                <a href={photoUrl(url)} download target="_blank" rel="noreferrer">Save image</a>
+                              </figcaption>
+                            </figure>
+                          ))}
+                        </div>
+                      )}
                       <div className="coral-msg-text">
                         {message.content || (busy && index === visibleMessages.length - 1 ? <span className="typing"><i /><i /><i /></span> : "")}
                       </div>
