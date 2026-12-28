@@ -142,7 +142,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="page">
+      <main className={tab === "ai" ? "page page-ai" : "page"}>
         {openTabs.map((key) => (
           <div key={key} className="tab-view" hidden={activeTab !== key}>
             {renderTab(key)}
@@ -151,22 +151,24 @@ export default function App() {
         {!activeTab && <div key={view}>{page}</div>}
       </main>
 
-      <footer className="footer">
-        <div className="wrap footer-inner">
-          <div>
-            <div className="brand-mark"><img className="brand-logo" src="/favicon-192.png" alt="" />ZimShop <em>AI</em></div>
-            <p className="small">Zimbabwe's wardrobe, shared. Rent the look, return the love.</p>
+      {tab !== "ai" && (
+        <footer className="footer">
+          <div className="wrap footer-inner">
+            <div>
+              <div className="brand-mark"><img className="brand-logo" src="/favicon-192.png" alt="" />ZimShop <em>AI</em></div>
+              <p className="small">Zimbabwe's wardrobe, shared. Rent the look, return the love.</p>
+            </div>
+            <div className="foot-links">
+              <a href="#/discover">Discover</a>
+              <a href="#/browse">Browse</a>
+              <a href="#/studio">Lend clothes</a>
+              <a href="#/dashboard">Dashboard</a>
+              <a href="#/ai">Coral AI</a>
+              <a href="#/admin">Staff</a>
+            </div>
           </div>
-          <div className="foot-links">
-            <a href="#/discover">Discover</a>
-            <a href="#/browse">Browse</a>
-            <a href="#/studio">Lend clothes</a>
-            <a href="#/dashboard">Dashboard</a>
-            <a href="#/ai">Coral AI</a>
-            <a href="#/admin">Staff</a>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      )}
 
       <nav className="bottom-nav" aria-label="Bottom">
         <a href="#/" aria-label="Home" className={tab === "home" ? "active" : ""}><HomeIcon size={21} /><span>Home</span></a>

@@ -174,12 +174,16 @@ def stream_answer(history: list[dict[str, str]], listings: list[dict[str, Any]])
                 yield _sse("error", {"detail": "The answer stopped early. Please try again."})
                 return
     for name, helper in (("Cloudflare AI", cloudflare_reply), ("Gemini", gemini_reply)):
-        try:
-            text = helper(messages)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("%s failed: %s", name, exc)
-            text = None
-            last_error = f"{name} could not answer right now."
+        text = None
+        for attempt in range(2):
+            try:
+                text = helper(messages)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("%s failed (try %d): %s", name, attempt + 1, exc)
+                text = None
+                last_error = f"{name} could not answer right now."
+            if text:
+                break
         if text:
             yield _sse("delta", {"text": text})
             yield _sse("done", {"provider": name})
