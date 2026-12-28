@@ -153,6 +153,60 @@ def cloudflare_vision(message: str, image_urls: list[str], system_prompt: str, e
     return None
 
 
+def _fix_black_borders(data: bytes) -> bytes:
+    """Trim pure black borders the image model sometimes draws and pad to a square."""
+    try:
+        import io
+
+        from PIL import Image, ImageFilter
+    except ImportError:
+        return data
+    try:
+        with Image.open(io.BytesIO(data)) as raw_image:
+            image = raw_image.convert("RGB")
+        width, height = image.size
+        probe = 96
+        small = image.resize((probe, probe))
+        pixels = small.load()
+        left, top, right, bottom = probe, probe, -1, -1
+        dark = 0
+        for y in range(probe):
+            for x in range(probe):
+                red, green, blue = pixels[x, y]
+                if red + green + blue < 30:
+                    dark += 1
+                    continue
+                left = min(left, x)
+                right = max(right, x)
+                top = min(top, y)
+                bottom = max(bottom, y)
+        if right < left or bottom < top:
+            return data
+        dark_share = dark / float(probe * probe)
+        box_width = (right - left + 1) / probe
+        box_height = (bottom - top + 1) / probe
+        if dark_share < 0.18 or (box_width > 0.9 and box_height > 0.9):
+            return data
+        margin_x = int((right - left + 1) * 0.03) + 1
+        margin_y = int((bottom - top + 1) * 0.03) + 1
+        crop_left = max(0, int((left - margin_x) * width / probe))
+        crop_top = max(0, int((top - margin_y) * height / probe))
+        crop_right = min(width, int((right + 1 + margin_x) * width / probe))
+        crop_bottom = min(height, int((bottom + 1 + margin_y) * height / probe))
+        cropped = image.crop((crop_left, crop_top, crop_right, crop_bottom))
+        crop_width, crop_height = cropped.size
+        if crop_width < 200 or crop_height < 200:
+            return data
+        side = max(crop_width, crop_height)
+        canvas = cropped.resize((side, side)).filter(ImageFilter.GaussianBlur(28))
+        canvas.paste(cropped, ((side - crop_width) // 2, (side - crop_height) // 2))
+        out = io.BytesIO()
+        canvas.save(out, format="JPEG", quality=92)
+        return out.getvalue()
+    except Exception:  # noqa: BLE001
+        return data
+
+
 def generate_outfit_image(prompt: str) -> str | None:
     """Create an outfit image and return its saved /uploads link."""
     creds = _cloudflare_credentials()
@@ -186,6 +240,7 @@ def generate_outfit_image(prompt: str) -> str | None:
                 except (ValueError, TypeError):
                     data = None
         if data and len(data) > 1000:
+            data = _fix_black_borders(data)
             ext = ".png" if data.startswith(b"\x89PNG") else ".jpg"
             mime = "image/png" if ext == ".png" else "image/jpeg"
             filename = f"coral-{secrets.token_hex(12)}{ext}"
