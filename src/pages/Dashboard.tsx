@@ -108,7 +108,7 @@ export function Dashboard() {
 
   if (!account) {
     return (
-      <div className="wrap">
+      <div className="wrap signin-page">
         <Empty title="Sign in to open your dashboard" text="Manage rentals, requests, lending, returns, notifications and reports in one place.">
           <div className="row center">
             <button className="btn btn-dark" onClick={() => openAuth("login")}>Sign in</button>

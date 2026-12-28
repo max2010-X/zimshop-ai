@@ -107,7 +107,7 @@ export function Profile() {
 
   if (!account) {
     return (
-      <div className="wrap">
+      <div className="wrap signin-page">
         <Empty title="Join ZimShop AI" text="One free account to rent outfits and to lend your own clothes. Sign in with your email or phone number, or use Google.">
           <div className="row center">
             <button className="btn btn-dark" onClick={() => openAuth("register")}>Create account</button>

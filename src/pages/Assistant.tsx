@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUp, MessageSquare, Pin, PinOff, Plus, Sparkles, Trash2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { ArrowUp, Menu, Pin, PinOff, Plus, RotateCcw, Ruler, Search, Shirt, SquarePen, Tag, Trash2, Wallet, X } from "lucide-react";
 import { api, apiBase, photoUrl } from "../api";
 import { Spinner, money } from "../ui";
 import type { Listing } from "../types";
@@ -10,18 +11,24 @@ type Chat = { id: string; title: string; updated_at: number; messages: Message[]
 const CHATS_KEY = "zimshop.ai.chats.v1";
 const PINS_KEY = "zimshop.ai.pins.v1";
 
-const PROMPTS = [
-  "How does the deposit work?",
-  "Suggest an outfit for a wedding under $40 a day",
-  "How do I return an item?",
-  "Red dress under $15 a day in Harare this weekend",
-  "How do I lend my clothes and earn?",
+const STARTERS: { label: string; icon: LucideIcon; prompt: string }[] = [
+  { label: "Wedding outfit", icon: Shirt, prompt: "Suggest an outfit for a wedding under $40 a day" },
+  { label: "Find an item", icon: Search, prompt: "Red dress under $15 a day in Harare this weekend" },
+  { label: "Deposits", icon: Wallet, prompt: "How does the deposit work?" },
+  { label: "Returns", icon: RotateCcw, prompt: "How do I return an item?" },
+  { label: "Lend & earn", icon: Tag, prompt: "How do I lend my clothes and earn?" },
+  { label: "Size help", icon: Ruler, prompt: "How do I choose the right size for a dress?" },
 ];
 
 const GREETING: Message = {
   role: "assistant",
-  content: "Hi! I am ZimShop AI. I help you find outfits to rent, suggest looks for an occasion and explain how renting works in Zimbabwe.\n\nAsk me anything about renting or lending clothes. Tap Pin on any item to keep it here.",
+  content: "Hi! I am Coral, the ZimShop AI rental assistant. I help you find outfits to rent, suggest looks for an occasion and explain how renting works in Zimbabwe.\n\nAsk me anything about renting or lending clothes. Tap Pin on any item to keep it here.",
 };
+
+function isStoredGreeting(message: Message, index: number): boolean {
+  if (index !== 0 || message.role !== "assistant" || message.listings?.length) return false;
+  return message.content === GREETING.content || message.content.startsWith("Hi! I am ZimShop AI") || message.content.startsWith("Hi! I am Coral");
+}
 
 function loadChats(): Chat[] {
   try {
@@ -64,11 +71,6 @@ function timeLabel(ts: number): string {
   return date.toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
-function chatPreview(chat: Chat): string {
-  const last = [...chat.messages].reverse().find((item) => item.content);
-  return (last?.content || "No messages yet").replace(/\s+/g, " ").slice(0, 90);
-}
-
 function PinListing({ listing, pinned, onToggle }: { listing: Listing; pinned: boolean; onToggle: (listing: Listing) => void }) {
   return (
     <div className="ai-listing">
@@ -99,7 +101,6 @@ function PinListing({ listing, pinned, onToggle }: { listing: Listing; pinned: b
 }
 
 export function Assistant() {
-  const [screen, setScreen] = useState<"recents" | "chat">("recents");
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([GREETING]);
@@ -108,25 +109,19 @@ export function Assistant() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ configured: boolean; provider: string } | null>(null);
+  const [sideOpen, setSideOpen] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const chatsRef = useRef<Chat[]>([]);
   const activeIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const stored = loadChats();
-    const storedPins = loadPins();
     chatsRef.current = stored;
     setChats(stored);
-    setPins(storedPins);
-    if (stored.length > 0) {
-      setScreen("recents");
-    } else {
-      setScreen("chat");
-      setActiveId(null);
-      activeIdRef.current = null;
-      setMessages([GREETING]);
-    }
+    setPins(loadPins());
     setLoaded(true);
     api<{ configured: boolean; provider: string }>("/api/v1/chat/status").then(setStatus).catch(() => undefined);
   }, []);
@@ -150,8 +145,8 @@ export function Assistant() {
   }, [pins, loaded]);
 
   useEffect(() => {
-    if (screen === "chat") bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, screen]);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, busy]);
 
   function commitChats(next: Chat[]) {
     chatsRef.current = next;
@@ -161,11 +156,13 @@ export function Assistant() {
   function openChat(id: string) {
     const chat = chatsRef.current.find((item) => item.id === id);
     if (!chat) return;
+    if (busy) abortRef.current?.abort();
     setActiveId(id);
     activeIdRef.current = id;
     setMessages(chat.messages.length ? chat.messages : [GREETING]);
-    setScreen("chat");
     setInput("");
+    setPlusOpen(false);
+    setSideOpen(false);
   }
 
   function startNew() {
@@ -173,15 +170,10 @@ export function Assistant() {
     setActiveId(null);
     activeIdRef.current = null;
     setMessages([GREETING]);
-    setScreen("chat");
     setInput("");
-  }
-
-  function backToRecents() {
-    if (busy) abortRef.current?.abort();
-    setScreen("recents");
-    setActiveId(null);
-    activeIdRef.current = null;
+    setPlusOpen(false);
+    setSideOpen(false);
+    inputRef.current?.focus();
   }
 
   function deleteChat(id: string) {
@@ -213,8 +205,9 @@ export function Assistant() {
     let localMessages: Message[] = [...base, { role: "assistant", content: "" }];
     setMessages(localMessages);
     setInput("");
+    setPlusOpen(false);
+    setSideOpen(false);
     setBusy(true);
-    setScreen("chat");
 
     const existing = activeIdRef.current ? chatsRef.current.find((item) => item.id === activeIdRef.current) : null;
     const chatId = existing ? existing.id : newId();
@@ -250,7 +243,7 @@ export function Assistant() {
         body: JSON.stringify({ messages: history }),
         signal: controller.signal,
       });
-      if (!response.ok || !response.body) throw new Error("The assistant is not reachable right now.");
+      if (!response.ok || !response.body) throw new Error("Coral is not reachable right now.");
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -283,7 +276,7 @@ export function Assistant() {
       if (!answer && !failed) update({ content: "I did not get an answer. Please try again.", error: true });
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
-        update({ content: err instanceof Error ? err.message : "Could not reach the assistant.", error: true });
+        update({ content: err instanceof Error ? err.message : "Could not reach Coral.", error: true });
       }
     } finally {
       persist();
@@ -293,12 +286,73 @@ export function Assistant() {
   }
 
   const activeChat = activeId ? chats.find((item) => item.id === activeId) : null;
+  const visibleMessages = messages.filter((message, index) => !isStoredGreeting(message, index));
+  const isHome = visibleMessages.length === 0 && !busy;
 
-  const pinnedStrip = pins.length > 0 && (
-    <section className="ai-pins">
-      <div className="row between">
-        <span className="eyebrow"><Pin size={13} /> Pinned items ({pins.length})</span>
-      </div>
+  function composer(variant: "home" | "dock") {
+    return (
+      <form className={`coral-composer ${variant}`} onSubmit={(event) => { event.preventDefault(); void send(input); }}>
+        <textarea
+          ref={inputRef}
+          value={input}
+          rows={1}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              void send(input);
+            }
+          }}
+          placeholder="Ask Coral about outfits, sizes, deposits or lending…"
+          aria-label="Message Coral"
+          maxLength={1000}
+        />
+        <div className="coral-composer-bottom">
+          <div className="coral-plus-wrap">
+            <button
+              type="button"
+              className="coral-plus"
+              aria-label="Add a starter prompt"
+              aria-expanded={plusOpen}
+              onClick={() => setPlusOpen((value) => !value)}
+            >
+              {plusOpen ? <X size={18} /> : <Plus size={18} />}
+            </button>
+            {plusOpen && (
+              <div className="coral-plus-menu" role="menu">
+                <div className="coral-plus-label">Try asking</div>
+                {STARTERS.slice(0, 4).map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setInput(item.prompt);
+                        setPlusOpen(false);
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      <Icon size={15} /> {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <span className="coral-composer-hint">Enter to send</span>
+          <button type="submit" className="coral-send" disabled={busy || !input.trim()} aria-label="Send message">
+            <ArrowUp size={19} />
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  const pinnedRail = pins.length > 0 && (
+    <section className="coral-pins">
+      <div className="coral-pins-head"><Pin size={13} /> Pinned items ({pins.length})</div>
       <div className="pins-rail">
         {pins.map((item) => (
           <div className="pin-card" key={item.id}>
@@ -316,102 +370,126 @@ export function Assistant() {
     </section>
   );
 
-  if (screen === "recents") {
-    return (
-      <div className="wrap assistant-page">
-        <div className="page-head row between wrap-row">
-          <div>
-            <span className="eyebrow"><Sparkles size={14} /> ZimShop AI</span>
-            <h1 className="display">Recent chats</h1>
-            <p className="muted">Open a chat to continue where you stopped. Delete the ones you do not need. Pin items you like to keep them close.</p>
-          </div>
-          <button className="btn btn-dark" onClick={startNew}><Plus size={17} /> New chat</button>
-        </div>
-
-        {pinnedStrip}
-
-        {chats.length === 0 ? (
-          <div className="empty">
-            <div className="empty-mark" aria-hidden="true">✦</div>
-            <h3 className="display">No chats yet</h3>
-            <p className="muted">Start a chat and ask about outfits, sizes, deposits or returns.</p>
-            <button className="btn btn-dark" onClick={startNew}><Plus size={17} /> Start a chat</button>
-          </div>
-        ) : (
-          <div className="ai-history">
-            {chats.map((chat) => (
-              <div className="ai-chat-row" key={chat.id}>
-                <button type="button" className="ai-chat-open" onClick={() => openChat(chat.id)}>
-                  <span className="ai-chat-icon"><MessageSquare size={18} /></span>
-                  <span className="ai-chat-text">
-                    <b>{chat.title}</b>
-                    <span className="small muted">{chatPreview(chat)}</span>
-                  </span>
-                  <span className="tiny muted ai-chat-time">{timeLabel(chat.updated_at)}</span>
-                </button>
-                <button type="button" className="icon-btn danger" onClick={() => deleteChat(chat.id)} aria-label={`Delete chat ${chat.title}`}><Trash2 size={17} /></button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
-    <div className="wrap assistant-page">
-      <div className="page-head row between wrap-row">
-        <div>
-          <span className="eyebrow"><Sparkles size={14} /> ZimShop AI</span>
-          <h1 className="display">{activeChat ? activeChat.title : "New chat"}</h1>
-          <p className="muted">
-            Rental rules, outfit ideas and real items. {status && !status.configured ? "The full AI model is not connected yet, so I answer with the rental rules and real search results." : ""}
-          </p>
-        </div>
-        <div className="row">
-          <button className="btn btn-ghost" onClick={backToRecents}><ArrowLeft size={16} /> Recent chats</button>
-          <button className="btn btn-dark" onClick={startNew}><Plus size={17} /> New chat</button>
-        </div>
-      </div>
+    <div className="coral-page">
+      <div className="coral-shell">
+        <aside className={sideOpen ? "coral-side open" : "coral-side"} aria-label="Coral chats">
+          <div className="coral-brand-row">
+            <img src="/favicon-192.png" alt="" className="coral-logo" />
+            <span className="coral-brand-name">Coral <em>AI</em></span>
+            <button type="button" className="coral-side-close" onClick={() => setSideOpen(false)} aria-label="Close chats"><X size={18} /></button>
+          </div>
+          <button type="button" className="coral-new-btn" onClick={startNew}><Plus size={18} /> New chat</button>
+          <div className="coral-side-label">Chats</div>
+          {chats.length === 0 ? (
+            <p className="coral-side-empty">Your chats will appear here.</p>
+          ) : (
+            <div className="coral-chat-list">
+              {chats.map((chat) => (
+                <div className={chat.id === activeId ? "coral-chat-row active" : "coral-chat-row"} key={chat.id}>
+                  <button type="button" className="coral-chat-open" onClick={() => openChat(chat.id)}>
+                    <span className="coral-chat-title">{chat.title}</span>
+                    <span className="coral-chat-time">{timeLabel(chat.updated_at)}</span>
+                  </button>
+                  <button type="button" className="coral-chat-del" onClick={() => deleteChat(chat.id)} aria-label={`Delete chat ${chat.title}`}><Trash2 size={15} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+          {pins.length > 0 && (
+            <div className="coral-side-pins">
+              <div className="coral-side-label"><Pin size={12} /> Pinned</div>
+              {pins.map((item) => (
+                <div className="coral-side-pin" key={item.id}>
+                  <a href={`#/listing/${item.id}`} className="coral-side-pin-photo">
+                    {item.photos && item.photos[0] ? <img src={photoUrl(item.photos[0])} alt="" /> : <span className="photo-fallback">Item</span>}
+                  </a>
+                  <a href={`#/listing/${item.id}`} className="coral-side-pin-title">{item.title}</a>
+                  <button type="button" onClick={() => togglePin(item)} aria-label={`Unpin ${item.title}`}><PinOff size={14} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="coral-side-foot">
+            <a href="#/browse">Browse rentals</a> · <a href="#/studio">Lend clothes</a>
+          </div>
+        </aside>
+        {sideOpen && <button type="button" className="coral-side-backdrop" aria-label="Close chats" onClick={() => setSideOpen(false)} />}
 
-      {pinnedStrip}
+        <section className="coral-main">
+          <header className="coral-top">
+            <button type="button" className="coral-menu-btn" onClick={() => setSideOpen(true)} aria-label="Open chats"><Menu size={20} /></button>
+            <div className="coral-top-title">
+              <img src="/favicon-192.png" alt="" className="coral-top-logo" />
+              <span>{activeChat ? activeChat.title : "Coral"}</span>
+            </div>
+            <button type="button" className="coral-top-new" onClick={startNew} aria-label="New chat"><SquarePen size={17} /><span>New chat</span></button>
+          </header>
 
-      <div className="chat-box">
-        <div className="chat-scroll">
-          {messages.map((message, index) => (
-            <div key={index} className={`msg ${message.role}${message.error ? " error" : ""}`}>
-              {message.role === "assistant" && <span className="msg-mark"><Sparkles size={15} /></span>}
-              <div className="msg-body">
-                <div className="msg-text">{message.content || (busy && index === messages.length - 1 ? <span className="typing"><i /><i /><i /></span> : "")}</div>
-                {message.listings && message.listings.length > 0 && (
-                  <div className="msg-listings">
-                    {message.listings.map((listing) => (
-                      <PinListing
-                        key={listing.id}
-                        listing={listing}
-                        pinned={pins.some((item) => item.id === listing.id)}
-                        onToggle={togglePin}
-                      />
-                    ))}
-                  </div>
+          {isHome ? (
+            <div className="coral-home">
+              <div className="coral-home-inner">
+                <img src="/favicon-192.png" alt="" className="coral-hero-logo" />
+                <h1 className="coral-hello">Hi, I&apos;m <em>Coral</em></h1>
+                <p className="coral-hello-sub">Your ZimShop AI rental assistant. Ask me to find an outfit, explain a rule, or help you lend.</p>
+                {composer("home")}
+                <div className="coral-starters">
+                  {STARTERS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button key={item.label} type="button" className="coral-starter" onClick={() => void send(item.prompt)}>
+                        <span className="coral-starter-icon"><Icon size={18} /></span>
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {pinnedRail}
+                {status && !status.configured && (
+                  <p className="coral-note">Basic mode: the full AI model is not connected yet. Coral still uses the rental rules and real item search.</p>
                 )}
+                <p className="coral-foot-note">Coral can make mistakes. Check prices, stock and delivery with the seller. Book directly with the owner on WhatsApp or by phone. ZimShop AI takes no payments.</p>
               </div>
             </div>
-          ))}
-          <div ref={bottomRef} />
-        </div>
-        {messages.length <= 1 && (
-          <div className="chips chat-prompts">
-            {PROMPTS.map((prompt) => <button key={prompt} className="chip" onClick={() => void send(prompt)}>{prompt}</button>)}
-          </div>
-        )}
-        <form className="chat-input" onSubmit={(event) => { event.preventDefault(); void send(input); }}>
-          <input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask about renting, sizes, deposits, outfits..." aria-label="Message ZimShop AI" maxLength={1000} />
-          <button className="round-btn like" disabled={busy || !input.trim()} aria-label="Send"><ArrowUp size={20} /></button>
-        </form>
-        {busy && <div className="chat-thinking"><Spinner /></div>}
+          ) : (
+            <div className="coral-chat">
+              <div className="coral-thread">
+                {visibleMessages.map((message, index) => (
+                  <div key={index} className={`coral-msg ${message.role}${message.error ? " error" : ""}`}>
+                    {message.role === "assistant" && <img className="coral-msg-logo" src="/favicon-192.png" alt="" />}
+                    <div className="msg-body">
+                      <div className="coral-msg-text">
+                        {message.content || (busy && index === visibleMessages.length - 1 ? <span className="typing"><i /><i /><i /></span> : "")}
+                      </div>
+                      {message.listings && message.listings.length > 0 && (
+                        <div className="msg-listings">
+                          {message.listings.map((listing) => (
+                            <PinListing
+                              key={listing.id}
+                              listing={listing}
+                              pinned={pins.some((item) => item.id === listing.id)}
+                              onToggle={togglePin}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                <div ref={bottomRef} />
+              </div>
+              <div className="coral-dock">
+                {composer("dock")}
+                {busy && <Spinner />}
+                {status && !status.configured && (
+                  <p className="coral-note">Basic mode: the full AI model is not connected yet.</p>
+                )}
+                <p className="coral-foot-note">Coral can make mistakes. Check prices, stock and delivery with the seller. Book directly with the owner on WhatsApp or by phone. ZimShop AI takes no payments.</p>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
-      <p className="tiny muted center">ZimShop AI cannot take payments or bookings. Book directly with the owner on WhatsApp or by phone.</p>
     </div>
   );
 }

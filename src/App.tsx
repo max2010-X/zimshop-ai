@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, Home as HomeIcon, Layers, LayoutDashboard, MessageCircle, Search, Sparkles, User as UserIcon } from "lucide-react";
+import { Bell, Home as HomeIcon, Layers, LayoutDashboard, MessageCircle, Search, User as UserIcon } from "lucide-react";
 import { api, photoUrl } from "./api";
 import { useAuth } from "./auth";
 import { Home } from "./pages/Home";
@@ -121,7 +121,7 @@ export default function App() {
             <a href="#/browse">Browse</a>
             <a href="#/studio">Studio</a>
             <a href="#/dashboard">Dashboard</a>
-            <a href="#/ai">AI</a>
+            <a href="#/ai" className="nav-ai"><img className="nav-ai-logo" src="/favicon-192.png" alt="" />Coral AI</a>
           </nav>
           <div className="top-actions">
             <a className="icon-btn" href="#/search" aria-label="Search"><Search size={19} /></a>
@@ -162,7 +162,7 @@ export default function App() {
             <a href="#/browse">Browse</a>
             <a href="#/studio">Lend clothes</a>
             <a href="#/dashboard">Dashboard</a>
-            <a href="#/ai">AI helper</a>
+            <a href="#/ai">Coral AI</a>
             <a href="#/admin">Staff</a>
           </div>
         </div>
@@ -171,7 +171,7 @@ export default function App() {
       <nav className="bottom-nav" aria-label="Bottom">
         <a href="#/" aria-label="Home" className={tab === "home" ? "active" : ""}><HomeIcon size={21} /><span>Home</span></a>
         <a href="#/discover" aria-label="Discover" className={tab === "discover" ? "active" : ""}><Layers size={21} /><span>Discover</span></a>
-        <a href="#/ai" className="center" aria-label="AI helper"><Sparkles size={22} /><span>AI</span></a>
+        <a href="#/ai" className={tab === "ai" ? "center active" : "center"} aria-label="Coral AI"><img className="bottom-ai-logo" src="/favicon-192.png" alt="" /><span>Coral</span></a>
         <a href="#/inbox" aria-label="Inbox" className={tab === "inbox" ? "has-badge active" : "has-badge"}>
           <MessageCircle size={21} /><span>Inbox</span>
           {bellBadge > 0 && <span className="badge-count">{bellBadge > 99 ? "99+" : bellBadge}</span>}

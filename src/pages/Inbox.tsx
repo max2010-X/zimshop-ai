@@ -102,7 +102,7 @@ export function Inbox({ conversationId }: { conversationId: string }) {
 
   if (!account) {
     return (
-      <div className="wrap">
+      <div className="wrap signin-page">
         <Empty title="Sign in to see your messages" text="Chat with owners and renters about bookings, sizes and delivery.">
           <button className="btn btn-dark" onClick={() => openAuth("login")}>Sign in</button>
         </Empty>

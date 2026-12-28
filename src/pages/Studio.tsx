@@ -86,7 +86,7 @@ export function Studio() {
 
   if (!account) {
     return (
-      <div className="wrap">
+      <div className="wrap signin-page">
         <Empty title="Sign in to open your Studio" text="Lend clothes from your wardrobe, boutique or shop. List in under two minutes.">
           <button className="btn btn-dark" onClick={() => openAuth("login")}>Sign in</button>
           <button className="btn btn-ghost" onClick={() => openAuth("register")}>Create account</button>
