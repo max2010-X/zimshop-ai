@@ -36,9 +36,14 @@ RULES_RE = re.compile(
 BLOCK_TAG_RE = re.compile(r"<(script|style|noscript|svg|template)[^>]*>.*?</\1>", re.S | re.I)
 TAG_RE = re.compile(r"<[^>]+>")
 STOP_WORDS = {
-    "what", "when", "where", "which", "with", "this", "that", "from", "have", "does",
-    "your", "about", "should", "would", "could", "wear", "best", "good", "need", "want",
-    "please", "tell", "make", "give", "find", "show", "into", "some", "more", "most",
+    "what", "when", "where", "which", "with", "this", "that", "from", "have", "does", "did",
+    "your", "about", "should", "would", "could", "wear", "best", "good", "great", "need", "want",
+    "please", "pls", "tell", "make", "give", "find", "show", "into", "some", "more", "most",
+    "image", "images", "picture", "pictures", "photo", "photos", "generate", "create", "draw",
+    "design", "render", "full", "plan", "plans", "suggest", "recommend", "help", "like", "any",
+    "can", "will", "just", "very", "really", "are", "was", "were", "been", "who", "why", "how",
+    "the", "and", "for", "but", "not", "all", "also", "hello", "hey", "okay", "thanks",
+    "today", "now", "one", "two", "how", "much", "many", "could", "you", "i",
 }
 
 _cache: dict[str, tuple[float, list[dict[str, str]]]] = {}
@@ -72,7 +77,32 @@ def domain_of(url: str) -> str:
 
 
 def _keywords(query: str) -> list[str]:
-    return [word for word in re.findall(r"[a-z0-9]{4,}", query.casefold()) if word not in STOP_WORDS]
+    return [
+        word for word in re.findall(r"[a-z0-9][a-z0-9'-]*", query.casefold())
+        if len(word) >= 3 and word not in STOP_WORDS
+    ]
+
+
+def search_query(message: str) -> str:
+    """Turn a long chat message into a short, useful web search query."""
+    text = " ".join((message or "").split())
+    text = re.sub(r"^(hi|hello|hey|please|pls)[,!.:\s]+", "", text, flags=re.I)
+    words = _keywords(text)
+    if not words:
+        return text[:120]
+    return " ".join(words[:10])[:140]
+
+
+def _score(item: dict[str, str], words: list[str]) -> float:
+    title = item.get("title", "").casefold()
+    snippet = item.get("snippet", "").casefold()
+    score = 0.0
+    for word in words:
+        if word in title:
+            score += 2.0
+        elif word in snippet:
+            score += 1.0
+    return score
 
 
 def _item(title: object, url: object, snippet: object, engine: str = "") -> dict[str, str] | None:
@@ -197,10 +227,12 @@ def _searx(query: str) -> list[dict[str, str]]:
             item = _item(row.get("title"), row.get("url"), row.get("content"), engine)
             if not item:
                 continue
-            haystack = f"{item['title']} {item['snippet']}".casefold()
-            if words and not any(word in haystack for word in words):
-                continue
             found.append(item)
+        if words:
+            scored = [(_score(item, words), index, item) for index, item in enumerate(found)]
+            strong = [item for score, _index, item in sorted(scored, key=lambda row: (-row[0], row[1])) if score >= 2]
+            if len(strong) >= 2:
+                found = strong
         outside_wiki = [item for item in found if item["engine"] not in {"wikipedia", "wikidata"}]
         if len(outside_wiki) >= 2:
             return outside_wiki
@@ -250,11 +282,8 @@ def _bing_rss(query: str) -> list[dict[str, str]]:
         desc = re.search(r"<description>(.*?)</description>", block, re.S)
         title_text = clean_text(html.unescape(title.group(1))) if title else ""
         snippet = clean_text(html.unescape(desc.group(1))) if desc else ""
-        haystack = f"{title_text} {snippet}".casefold()
-        if words and not any(word in haystack for word in words):
-            continue
         item = _item(title_text, link.group(1) if link else "", snippet, "bing")
-        if item:
+        if item and (not words or _score(item, words) >= 2):
             out.append(item)
     return out
 
@@ -336,7 +365,7 @@ def _enrich(items: list[dict[str, str]]) -> None:
 
 def research(query: str, limit: int = 6, fetch_pages: bool = True) -> list[dict[str, str]]:
     """Search the web for a user question and return a short source list."""
-    clean_query = " ".join((query or "").split())[:180]
+    clean_query = search_query(query)
     if not clean_query:
         return []
     cached = _cache.get(clean_query)
