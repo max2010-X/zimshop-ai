@@ -44,7 +44,7 @@ IMAGE_PROMPT_RE = re.compile(
 IMAGE_STRIP_RE = re.compile(
     r"^(please\s+)?(can you\s+)?(could you\s+)?(help me\s+)?(to\s+)?"
     r"(generate|create|make|draw|design|render|paint)\s+(me\s+)?"
-    r"(an?\s+|some\s+)?(high[ -]?quality\s+|realistic\s+|detailed\s+|professional\s+|beautiful\s+)?"
+    r"(an?\s+|some\s+)?(outfit\s+)?(high[ -]?quality\s+|realistic\s+|detailed\s+|professional\s+|beautiful\s+)?"
     r"(image|picture|pic|photo|illustration|artwork)\s*(of|showing|for|with)?\s*",
     re.I,
 )
@@ -197,6 +197,15 @@ def stream_answer(history: list[dict[str, str]], listings: list[dict[str, Any]],
             "role": "system",
             "content": "Real listings from the ZimShop AI database for this message. Use only these items:\n" + "\n".join(context_lines),
         })
+    else:
+        messages.append({
+            "role": "system",
+            "content": (
+                "The ZimShop AI search found no matching listings for this message. Do NOT name any shop, boutique, "
+                "item, price or availability. You may give general styling advice, and tell the user you did not "
+                "find matching items right now and suggest changing the size, colour, town or price."
+            ),
+        })
     messages.extend(history)
     last_error = ""
     for name, base_url, api_key, model in provider_config():
@@ -309,7 +318,8 @@ def chat(body: ChatRequest) -> StreamingResponse:
                 yield _sse("image", {"url": url, "prompt": image_prompt})
                 note = (
                     f"An outfit image was created and is shown above your reply. "
-                    f"Give a short friendly caption for it with 2-3 styling tips. Do not say you cannot make images."
+                    f"Give a short friendly caption for it with 2-3 styling tips. Do not say you cannot make images. "
+                    f"Do not write markdown image links, URLs or the word image link."
                 )
                 yield from stream_answer(history, listings, extra_system=note)
                 return

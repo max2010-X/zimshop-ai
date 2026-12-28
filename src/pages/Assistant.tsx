@@ -99,6 +99,25 @@ async function uploadChatPhoto(file: File): Promise<string> {
   return data.url;
 }
 
+function renderText(text: string) {
+  return text.split("\n").map((line, index) => {
+    const cleaned = line
+      .replace(/^#{1,4}\s+/, "")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+    const parts = cleaned.split(/(\*\*[^*]+\*\*)/g);
+    return (
+      <div className="coral-line" key={index}>
+        {parts.map((part, partIndex) => (
+          part.startsWith("**") && part.endsWith("**") && part.length > 4
+            ? <strong key={partIndex}>{part.slice(2, -2)}</strong>
+            : part
+        ))}
+      </div>
+    );
+  });
+}
+
 function PinListing({ listing, pinned, onToggle }: { listing: Listing; pinned: boolean; onToggle: (listing: Listing) => void }) {
   return (
     <div className="ai-listing">
@@ -631,7 +650,9 @@ export function Assistant() {
                         </div>
                       )}
                       <div className="coral-msg-text">
-                        {message.content || (busy && index === visibleMessages.length - 1 ? <span className="typing"><i /><i /><i /></span> : "")}
+                        {message.content
+                          ? renderText(message.content)
+                          : (busy && index === visibleMessages.length - 1 ? <span className="typing"><i /><i /><i /></span> : "")}
                       </div>
                       {message.listings && message.listings.length > 0 && (
                         <div className="msg-listings">

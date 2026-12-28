@@ -494,7 +494,9 @@ img, svg, video, canvas { max-width: 100%; }
 .coral-msg.user .msg-body { align-items: flex-end; }
 .coral-msg.assistant .msg-body { flex: 1; }
 .coral-msg-logo { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; margin-top: 2px; }
-.coral-msg-text { white-space: pre-wrap; font-size: 15px; line-height: 1.6; color: var(--ink); padding: 2px 0; }
+.coral-msg-text { font-size: 15px; line-height: 1.62; color: var(--ink); padding: 2px 0; }
+.coral-line { min-height: 1.62em; overflow-wrap: anywhere; }
+.coral-msg-text strong { font-weight: 700; color: var(--ink); }
 .coral-msg.user .coral-msg-text {
   background: #F3EFE8; border-radius: 22px 22px 6px 22px; padding: 12px 18px; max-width: 82%; line-height: 1.5;
 }
