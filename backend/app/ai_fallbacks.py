@@ -18,8 +18,8 @@ CLOUDFLARE_TEXT_MODELS = (
     "@cf/meta/llama-3.1-8b-instruct",
 )
 CLOUDFLARE_VISION_MODELS = (
-    "@cf/meta/llama-3.2-11b-vision-instruct",
-    "@cf/llava-hf/llava-1.5-7b-hf",
+    "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "@cf/mistralai/mistral-small-3.1-24b-instruct",
 )
 CLOUDFLARE_IMAGE_MODELS = (
     "@cf/black-forest-labs/flux-1-schnell",
@@ -60,6 +60,13 @@ def _cloudflare_text(body: bytes) -> str | None:
         return None
     result = data.get("result") if isinstance(data, dict) else None
     text = result.get("response") if isinstance(result, dict) else None
+    if not (isinstance(text, str) and text.strip()):
+        choices = result.get("choices") if isinstance(result, dict) else None
+        if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+            message = choices[0].get("message") or {}
+            text = message.get("content") if isinstance(message, dict) else None
+    if isinstance(text, list):
+        text = "\n".join(part.get("text", "") for part in text if isinstance(part, dict))
     return text.strip() if isinstance(text, str) and text.strip() else None
 
 
