@@ -23,6 +23,7 @@ from .ai_providers import SYSTEM_PROMPT, _openai_stream, ai_is_configured, provi
 from .database import SessionLocal
 from .media_store import read_upload, save_upload
 from .rental import _heuristic_search, listing_dict, query_listings
+from urllib import error as urlerror, request as urlrequest
 
 router = APIRouter(tags=["assistant"])
 logger = logging.getLogger(__name__)
@@ -257,6 +258,37 @@ def chat_status() -> dict[str, str | bool]:
         if not provider:
             provider = "Gemini" if os.getenv("GEMINI_API_KEY", "").strip() else "Cloudflare AI"
     return {"configured": configured, "provider": provider}
+
+
+@router.get("/api/v1/chat/vision-debug")
+def vision_debug(path: str = "/uploads/chat/a9c56b44b29ae2341e7f6c3a0985858f.png") -> dict:
+    urls = load_chat_images([path])
+    token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    if not urls or not token or not account_id:
+        return {"step": "setup", "ok": False, "has_url": bool(urls), "has_token": bool(token), "has_account": bool(account_id)}
+    model = "@cf/meta/llama-3.2-11b-vision-instruct"
+    payloads = {
+        "array": {"messages": [{"role": "user", "content": [{"type": "text", "text": "Describe this image in one sentence."}, {"type": "image_url", "image_url": {"url": urls[0]}}]}], "max_tokens": 200},
+        "string": {"messages": [{"role": "user", "content": "Describe this image in one sentence."}], "image": urls[0], "max_tokens": 200},
+    }
+    out: dict = {"step": "call"}
+    for label, payload in payloads.items():
+        http_request = urlrequest.Request(
+            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}",
+            data=json.dumps(payload).encode(),
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlrequest.urlopen(http_request, timeout=60) as response:
+                body = response.read().decode("utf-8", "replace")
+            out[label] = {"ok": True, "body": body[:400]}
+        except urlerror.HTTPError as exc:
+            out[label] = {"ok": False, "status": exc.code, "body": exc.read().decode("utf-8", "replace")[:500]}
+        except Exception as exc:  # noqa: BLE001
+            out[label] = {"ok": False, "error": str(exc)[:300]}
+    return out
 
 
 @router.post("/api/v1/chat/photo", status_code=status.HTTP_201_CREATED)
