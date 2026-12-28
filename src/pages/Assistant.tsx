@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  ArrowUp, Camera, Image as ImageIcon, Menu, Paperclip, Pin, PinOff, Plus, Search,
-  Shirt, Sparkles, SquarePen, Tag, Trash2, Wallet, X,
+  ArrowUp, Camera, ChevronDown, Globe, Image as ImageIcon, Menu, Paperclip, Pin, PinOff, Plus, Search,
+  Shirt, Sparkles, Square, SquarePen, Tag, Trash2, Wallet, X,
 } from "lucide-react";
 import { api, apiBase, photoUrl } from "../api";
-import { Spinner, money } from "../ui";
+import { money } from "../ui";
 import type { Listing } from "../types";
 
+type Source = { title: string; url: string; domain: string; snippet?: string };
 type Message = {
   role: "user" | "assistant";
   content: string;
@@ -15,6 +16,7 @@ type Message = {
   error?: boolean;
   images?: string[];
   generated?: string[];
+  sources?: Source[];
 };
 type Chat = { id: string; title: string; updated_at: number; messages: Message[] };
 type Attachment = { id: string; name: string; preview: string; file: File };
@@ -35,7 +37,7 @@ const STARTERS: { label: string; icon: LucideIcon; prompt: string }[] = [
 ];
 
 const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: Shirt, title: "Outfit plans", body: "Tell Coral the event, budget and town. Get a full look, sizes and real items to rent." },
+  { icon: Shirt, title: "Researched plans", body: "Tell Coral the event, budget and town. Coral searches the web for styles and finds real items to rent." },
   { icon: Camera, title: "Style a photo", body: "Attach a screenshot from TikTok, Instagram or WhatsApp. Coral names the pieces and finds a similar look." },
   { icon: ImageIcon, title: "Create outfit images", body: "Ask for a look and Coral makes a high-quality outfit picture you can save and share." },
   { icon: Sparkles, title: "Lend with tips", body: "Get pricing, photo and description help to rent your clothes faster." },
@@ -99,23 +101,64 @@ async function uploadChatPhoto(file: File): Promise<string> {
   return data.url;
 }
 
+function renderInline(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g);
+  return parts.map((part, partIndex) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={partIndex}>{part.slice(2, -2)}</strong>;
+    }
+    const link = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(part);
+    if (link) {
+      return <a key={partIndex} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>;
+    }
+    return part;
+  });
+}
+
 function renderText(text: string) {
   return text.split("\n").map((line, index) => {
     const cleaned = line
       .replace(/^#{1,4}\s+/, "")
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
-    const parts = cleaned.split(/(\*\*[^*]+\*\*)/g);
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "");
     return (
       <div className="coral-line" key={index}>
-        {parts.map((part, partIndex) => (
-          part.startsWith("**") && part.endsWith("**") && part.length > 4
-            ? <strong key={partIndex}>{part.slice(2, -2)}</strong>
-            : part
-        ))}
+        {renderInline(cleaned)}
       </div>
     );
   });
+}
+
+function SourceList({ sources }: { sources: Source[] }) {
+  const [open, setOpen] = useState(false);
+  const label = sources.length === 1 ? "1 source" : `${sources.length} sources`;
+  return (
+    <div className="coral-research">
+      <button
+        type="button"
+        className="coral-research-btn"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Globe size={13} />
+        <span>Searched the web</span>
+        <em>· {label}</em>
+        <ChevronDown size={13} className={open ? "coral-chevron open" : "coral-chevron"} />
+      </button>
+      {open && (
+        <div className="coral-sources">
+          {sources.map((source, index) => (
+            <a key={index} className="coral-source" href={source.url} target="_blank" rel="noreferrer">
+              <span className="coral-source-fav">{(source.domain || "W").slice(0, 1).toUpperCase()}</span>
+              <span className="coral-source-body">
+                <b>{source.title}</b>
+                <small>{source.domain}</small>
+              </span>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function PinListing({ listing, pinned, onToggle }: { listing: Listing; pinned: boolean; onToggle: (listing: Listing) => void }) {
@@ -157,7 +200,8 @@ export function Assistant() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [attachError, setAttachError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ configured: boolean; provider: string } | null>(null);
+  const [status, setStatus] = useState<{ configured: boolean; provider: string; research?: string } | null>(null);
+  const [statusText, setStatusText] = useState("");
   const [sideOpen, setSideOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -173,8 +217,15 @@ export function Assistant() {
     setChats(stored);
     setPins(loadPins());
     setLoaded(true);
-    api<{ configured: boolean; provider: string }>("/api/v1/chat/status").then(setStatus).catch(() => undefined);
+    api<{ configured: boolean; provider: string; research?: string }>("/api/v1/chat/status").then(setStatus).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -196,7 +247,7 @@ export function Assistant() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, busy]);
+  }, [messages, busy, statusText]);
 
   function commitChats(next: Chat[]) {
     chatsRef.current = next;
@@ -294,6 +345,7 @@ export function Assistant() {
     const content = text || "Look at this outfit photo. Describe it and find a similar look to rent.";
     const userMessage: Message = { role: "user", content, images: [] };
     setBusy(true);
+    setStatusText("");
     setInput("");
     setPlusOpen(false);
     setSideOpen(false);
@@ -341,7 +393,7 @@ export function Assistant() {
 
     const persist = () => {
       const cleaned = localMessages
-        .filter((item) => item.content || (item.listings && item.listings.length > 0) || (item.generated && item.generated.length > 0));
+        .filter((item) => item.content || (item.listings && item.listings.length > 0) || (item.generated && item.generated.length > 0) || (item.sources && item.sources.length > 0));
       const chat: Chat = { id: chatId, title, updated_at: Date.now(), messages: cleaned.length ? cleaned : [GREETING] };
       const rest = chatsRef.current.filter((item) => item.id !== chatId);
       commitChats([chat, ...rest]);
@@ -382,13 +434,19 @@ export function Assistant() {
           for (const part of parts) {
             const line = part.split("\n").find((row) => row.startsWith("data:"));
             if (!line) continue;
-            let event: { type?: string; text?: string; detail?: string; listings?: Listing[]; url?: string };
+            let event: { type?: string; text?: string; detail?: string; listings?: Listing[]; url?: string; sources?: Source[] };
             try {
               event = JSON.parse(line.slice(5).trim());
             } catch {
               continue;
             }
-            if (event.type === "delta" && event.text) {
+            if (event.type === "status" && event.text) {
+              setStatusText(event.text);
+            } else if (event.type === "research" && event.sources) {
+              update({ sources: event.sources });
+              setStatusText("Reading the results…");
+            } else if (event.type === "delta" && event.text) {
+              if (!answer) setStatusText("");
               answer += event.text;
               update({ content: answer, error: false });
             } else if (event.type === "image" && event.url) {
@@ -433,6 +491,7 @@ export function Assistant() {
         update({ content: OFFLINE, error: true });
       }
     } finally {
+      setStatusText("");
       persist();
       setBusy(false);
       abortRef.current = null;
@@ -469,7 +528,7 @@ export function Assistant() {
               void send(input);
             }
           }}
-          placeholder="Ask Coral about outfits, sizes, deposits or lending…"
+          placeholder={variant === "dock" ? "Message Coral…" : "Ask Coral about outfits, sizes, deposits or lending…"}
           aria-label="Message Coral"
           maxLength={2000}
         />
@@ -526,9 +585,15 @@ export function Assistant() {
             )}
           </div>
           <span className="coral-composer-hint">Enter to send · Shift + Enter for a new line</span>
-          <button type="submit" className="coral-send" disabled={!canSend} aria-label="Send message">
-            <ArrowUp size={19} />
-          </button>
+          {busy ? (
+            <button type="button" className="coral-send stop" onClick={() => abortRef.current?.abort()} aria-label="Stop reply">
+              <Square size={14} fill="currentColor" />
+            </button>
+          ) : (
+            <button type="submit" className="coral-send" disabled={!canSend} aria-label="Send message">
+              <ArrowUp size={19} />
+            </button>
+          )}
         </div>
       </form>
     );
@@ -616,7 +681,7 @@ export function Assistant() {
                 <span className="coral-hero-badge"><Sparkles size={13} /> ZimShop AI assistant</span>
                 <img src="/favicon-192.png" alt="" className="coral-hero-logo" />
                 <h1 className="coral-hello">Hi, I&apos;m <em>Coral</em></h1>
-                <p className="coral-hello-sub">Your ZimShop AI rental assistant. Ask me to find an outfit, check a photo from social media, create a look image, or explain a rule.</p>
+                <p className="coral-hello-sub">Your ZimShop AI rental assistant. Coral searches the web before it answers, finds real items to rent, reads outfit photos and creates look images.</p>
                 {composer("home")}
                 <div className="coral-starters">
                   {STARTERS.map((item) => {
@@ -660,6 +725,7 @@ export function Assistant() {
                   <div key={index} className={`coral-msg ${message.role}${message.error ? " error" : ""}`}>
                     {message.role === "assistant" && <img className="coral-msg-logo" src="/favicon-192.png" alt="" />}
                     <div className="msg-body">
+                      {message.sources && message.sources.length > 0 && <SourceList sources={message.sources} />}
                       {message.images && message.images.length > 0 && (
                         <div className="coral-msg-imgs">
                           {message.images.map((url, imageIndex) => (
@@ -687,7 +753,11 @@ export function Assistant() {
                       <div className="coral-msg-text">
                         {message.content
                           ? renderText(message.content)
-                          : (busy && index === visibleMessages.length - 1 ? <span className="typing"><i /><i /><i /></span> : "")}
+                          : busy && index === visibleMessages.length - 1
+                            ? (statusText
+                              ? <span className="coral-status-line"><Globe size={14} className="coral-shimmer" /> {statusText}</span>
+                              : <span className="typing"><i /><i /><i /></span>)
+                            : ""}
                       </div>
                       {message.listings && message.listings.length > 0 && (
                         <div className="msg-listings">
@@ -708,11 +778,10 @@ export function Assistant() {
               </div>
               <div className="coral-dock">
                 {composer("dock")}
-                {busy && <Spinner />}
                 {status && !status.configured && (
                   <p className="coral-note">Basic mode: the full AI model is not connected yet.</p>
                 )}
-                <p className="coral-foot-note">Coral can make mistakes. Check prices, stock and delivery with the seller. Book directly with the owner on WhatsApp or by phone. ZimShop AI takes no payments.</p>
+                <p className="coral-foot-note">Coral can make mistakes. Check prices and stock with the seller. ZimShop AI takes no payments.</p>
               </div>
             </div>
           )}

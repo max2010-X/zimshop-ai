@@ -18,11 +18,12 @@ from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from .ai_fallbacks import cloudflare_reply, cloudflare_vision, gemini_reply, generate_outfit_image
+from .ai_fallbacks import cloudflare_reply, cloudflare_vision, expand_image_prompt, gemini_reply, generate_outfit_image
 from .ai_providers import SYSTEM_PROMPT, _openai_stream, ai_is_configured, provider_config
 from .database import SessionLocal
 from .media_store import read_upload, save_upload
 from .rental import _heuristic_search, listing_dict, query_listings
+from .research import public_sources, research, research_brief, search_provider_name, should_research
 
 router = APIRouter(tags=["assistant"])
 logger = logging.getLogger(__name__)
@@ -184,7 +185,7 @@ def rules_reply(message: str, listings: list[dict[str, Any]]) -> str:
     return text
 
 
-def stream_answer(history: list[dict[str, str]], listings: list[dict[str, Any]], extra_system: str = "") -> Iterator[str]:
+def stream_answer(history: list[dict[str, str]], listings: list[dict[str, Any]], extra_system: str = "", web_research: str = "") -> Iterator[str]:
     messages = [{"role": "system", "content": SYSTEM_PROMPT + ("\n\n" + extra_system if extra_system else "")}]
     if listings:
         context_lines = [
@@ -199,6 +200,8 @@ def stream_answer(history: list[dict[str, str]], listings: list[dict[str, Any]],
         })
     else:
         messages.append({"role": "system", "content": NO_LISTINGS_NOTE})
+    if web_research:
+        messages.append({"role": "system", "content": web_research})
     messages.extend(history)
     last_error = ""
     for name, base_url, api_key, model in provider_config():
@@ -249,7 +252,7 @@ def chat_status() -> dict[str, str | bool]:
                 break
         if not provider:
             provider = "Gemini" if os.getenv("GEMINI_API_KEY", "").strip() else "Cloudflare AI"
-    return {"configured": configured, "provider": provider}
+    return {"configured": configured, "provider": provider, "research": search_provider_name()}
 
 
 @router.post("/api/v1/chat/photo", status_code=status.HTTP_201_CREATED)
@@ -304,8 +307,21 @@ def chat(body: ChatRequest) -> StreamingResponse:
     def stream() -> Iterator[str]:
         if listings:
             yield _sse("listings", {"listings": listings})
+        sources: list[dict[str, Any]] = []
+        brief = ""
+        if should_research(last_user, bool(vision_images)):
+            yield _sse("status", {"text": "Searching the web…"})
+            try:
+                sources = research(last_user)
+            except Exception:  # noqa: BLE001
+                logger.warning("Web research failed", exc_info=True)
+                sources = []
+            if sources:
+                yield _sse("research", {"sources": public_sources(sources), "provider": search_provider_name()})
+                brief = research_brief(sources, last_user)
         if vision_images:
-            extra = listings_context(listings) or NO_LISTINGS_NOTE
+            extra = "\n\n".join(part for part in [listings_context(listings) or NO_LISTINGS_NOTE, brief] if part)
+            yield _sse("status", {"text": "Looking at your photo…"})
             reply = cloudflare_vision(last_user, vision_images, SYSTEM_PROMPT, extra=extra)
             if reply:
                 for chunk in _chunks(reply):
@@ -313,17 +329,22 @@ def chat(body: ChatRequest) -> StreamingResponse:
                 yield _sse("done", {"provider": "Cloudflare Vision"})
                 return
         if image_prompt:
-            url = generate_outfit_image(image_prompt)
+            yield _sse("status", {"text": "Creating your image from the research…" if brief else "Creating your image…"})
+            final_prompt = expand_image_prompt(image_prompt, last_user, brief) if brief else image_prompt
+            url = generate_outfit_image(final_prompt)
             if url:
-                yield _sse("image", {"url": url, "prompt": image_prompt})
+                yield _sse("image", {"url": url, "prompt": final_prompt})
                 note = (
-                    f"An outfit image was created and is shown above your reply. "
-                    f"Give a short friendly caption for it with 2-3 styling tips. Do not say you cannot make images. "
-                    f"Do not write markdown image links, URLs or the word image link."
+                    f"An outfit image was created from web research and is shown above your reply. "
+                    f"Give a short friendly caption for it with 2-3 styling tips that match the research. "
+                    f"Say in a few words what the research was based on, for example the trend or source. "
+                    f"Do not say you cannot make images. Do not write markdown image links, URLs or the word image link."
                 )
-                yield from stream_answer(history, listings, extra_system=note)
+                yield _sse("status", {"text": "Writing the answer…"})
+                yield from stream_answer(history, listings, extra_system=note, web_research=brief)
                 return
-        yield from stream_answer(history, listings)
+        yield _sse("status", {"text": "Writing the answer…"})
+        yield from stream_answer(history, listings, web_research=brief)
 
     return StreamingResponse(
         stream(),

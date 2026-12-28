@@ -17,6 +17,10 @@ CLOUDFLARE_TEXT_MODELS = (
     "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "@cf/meta/llama-3.1-8b-instruct",
 )
+CLOUDFLARE_FAST_MODELS = (
+    "@cf/meta/llama-3.1-8b-instruct",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+)
 CLOUDFLARE_VISION_MODELS = (
     "@cf/meta/llama-4-scout-17b-16e-instruct",
     "@cf/mistralai/mistral-small-3.1-24b-instruct",
@@ -70,9 +74,13 @@ def _cloudflare_text(body: bytes) -> str | None:
     return text.strip() if isinstance(text, str) and text.strip() else None
 
 
-def cloudflare_reply(messages: list[dict], max_tokens: int = 1400) -> str | None:
+def cloudflare_reply(messages: list[dict], max_tokens: int = 1400, fast: bool = False) -> str | None:
     env_model = os.getenv("CLOUDFLARE_MODEL", "").strip()
-    models = ([env_model] if env_model else []) + [m for m in CLOUDFLARE_TEXT_MODELS if m != env_model]
+    if fast:
+        fast_model = os.getenv("CLOUDFLARE_FAST_MODEL", "").strip()
+        models = ([fast_model] if fast_model else []) + [m for m in CLOUDFLARE_FAST_MODELS if m != fast_model]
+    else:
+        models = ([env_model] if env_model else []) + [m for m in CLOUDFLARE_TEXT_MODELS if m != env_model]
     for model in models:
         found = _cloudflare_run(model, {"messages": messages, "temperature": 0.6, "max_tokens": max_tokens})
         if found is None:
@@ -81,6 +89,40 @@ def cloudflare_reply(messages: list[dict], max_tokens: int = 1400) -> str | None
         if text:
             return text
     return None
+
+
+def expand_image_prompt(base_prompt: str, query: str, brief: str = "") -> str:
+    """Write a detailed image prompt from the user request and web research."""
+    if not base_prompt.strip():
+        return base_prompt
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You write short photorealistic prompts for a fashion lookbook image generator. "
+                "Use the web research to add accurate, current style details: colours, fabrics, cut, shoes and accessories. "
+                "Output only the prompt in 45 to 75 words, one sentence. Do not use quotes, lists, text or logos. "
+                "Always end with: no text, no watermark."
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"User request: {query}\n\nWeb research:\n{(brief or 'none')[:2600]}\n\nBase prompt: {base_prompt}",
+        },
+    ]
+    text = None
+    try:
+        text = cloudflare_reply(messages, max_tokens=200, fast=True)
+    except Exception:  # noqa: BLE001
+        text = None
+    if not text:
+        return base_prompt
+    clean = " ".join(text.split()).strip(" \"'")[:420]
+    if not clean:
+        return base_prompt
+    if "no text" not in clean.casefold():
+        clean += ", no text, no watermark."
+    return clean
 
 
 def cloudflare_vision(message: str, image_urls: list[str], system_prompt: str, extra: str = "", max_tokens: int = 1200) -> str | None:
