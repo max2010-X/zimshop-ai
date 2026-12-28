@@ -284,7 +284,7 @@ img, svg, video, canvas { max-width: 100%; }
 .bottom-nav a.center.active { color: var(--ink); }
 .bottom-nav a.center span { color: inherit; }
 
-/* ---------- Coral: ZimShop AI assistant, full-screen layout ---------- */
+/* ---------- Coral: ZimShop AI assistant, full-screen layout (home scrolls as a column) ---------- */
 .page-ai { padding-bottom: 0; }
 .coral-page { width: 100%; max-width: none; margin: 0; padding: 0; background: #fff; display: flex; }
 .coral-shell {
