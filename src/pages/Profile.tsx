@@ -239,7 +239,7 @@ export function Profile() {
                     ) : (
                       <div className="photo-fallback">No photo yet</div>
                     )}
-                    <span className="price-tag">{money(listing.price_per_day)}<small>/day</small></span>
+                    <span className="price-tag">{money(listing.price_per_day)}<small>{listing.listing_type === "sale" ? " · for sale" : "/day"}</small></span>
                     {!listing.is_active && <span className="li-hidden-badge">Hidden</span>}
                   </div>
                   <div className="listing-meta">
