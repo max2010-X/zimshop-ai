@@ -28,7 +28,7 @@ CITIES = ["Harare", "Bulawayo", "Mutare", "Gweru", "Masvingo", "Kwekwe", "Kadoma
 CONDITIONS = ["New with tags", "Like new", "Good", "Fair"]
 DELIVERIES = {"collection": "Collection in person", "postal": "Courier delivery", "both": "Collection or courier"}
 PAYMENT_METHODS = {"ecocash": "EcoCash", "onemoney": "OneMoney", "innbucks": "InnBucks", "bank": "Bank transfer"}
-MIN_DAYS = 3
+MIN_DAYS = 1
 ACTIVE_BOOKING_STATUSES = ("requested", "approved", "paid", "dispatched", "received", "return_pending")
 
 
@@ -590,14 +590,14 @@ def ai_describe(payload: DescribePayload, request: Request, session: Session = D
     template = (
         f"{title} in {bits[0]}" + (f", {', '.join(bits[1:])}" if bits else "") + ". "
         "A great pick for weddings, graduations, church, interviews and parties. "
-        "Rent it for 3 days or more, collect or get it delivered, and return it when you are done. "
+        "Rent it for 1 day or more, collect or get it delivered, and return it when you are done. "
         "A refundable deposit keeps the item safe and comes back after a good return."
     )
     text = None
     if ai_is_configured():
         prompt = (
             "Write one short, warm listing description (50 to 80 words) for a Zimbabwean clothing rental app. "
-            "Use simple English, no emojis, no made-up facts. End with a line about 3-day minimum rental and refundable deposit.\n"
+            "Use simple English, no emojis, no made-up facts. End with a line about 1-day minimum rental and refundable deposit.\n"
             f"Item: {title}; category: {payload.category}; colour: {payload.colour}; brand: {payload.brand}; "
             f"size: {payload.size}; condition: {payload.condition}; owner notes: {payload.notes}"
         )
