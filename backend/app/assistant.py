@@ -139,7 +139,7 @@ def find_listings(message: str) -> tuple[list[dict[str, Any]], str]:
 
 RULES_REPLY = (
     "Here is how renting works on ZimShop AI:\n"
-    "1. The minimum rental is 3 days. Price = price per day x days, plus a refundable deposit.\n"
+    "1. The minimum rental is 1 day. Price = price per day x days, plus a refundable deposit.\n"
     "2. Create a free account with your email address and phone number, or sign in with Google and your phone number.\n"
     "3. Open an item, check its availability calendar, pick your collection and return dates, and submit a rental request.\n"
     "4. The first valid request holds the dates. If they are taken, you join the waiting queue and we notify you when the item is free.\n"
