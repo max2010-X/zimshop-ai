@@ -21,6 +21,6 @@
 - Currency: USD
 - Contact: 0782029738 (+263782029738)
 - Cost: Free to join. Renters pay the price per day and a refundable security deposit after the owner approves a request.
-- Minimum rental: 3 days.
+- Minimum rental: 1 day.
 - Payment: EcoCash, OneMoney, InnBucks or bank transfer. A person checks the payment before the booking is marked paid.
 - Identity: Renters verify with a government ID and a selfie.
