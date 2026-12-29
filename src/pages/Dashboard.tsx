@@ -42,8 +42,22 @@ export function Dashboard() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState("");
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(() => {
+    const query = window.location.hash.split("?")[1] || "";
+    return new URLSearchParams(query).get("tab") || "overview";
+  });
   const [reportBooking, setReportBooking] = useState<Rental | null>(null);
+
+  useEffect(() => {
+    const onHash = () => {
+      const path = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+      const query = window.location.hash.split("?")[1] || "";
+      const next = new URLSearchParams(query).get("tab");
+      if (path === "dashboard" && next) setTab(next);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   const load = useCallback(async () => {
     if (!account) return;
@@ -232,6 +246,17 @@ export function Dashboard() {
                   )}
                 </section>
               </div>
+
+              {data.approved.length > 0 && (
+                <section className="panel">
+                  <div className="row between">
+                    <h2 className="display"><Check size={20} /> Approved requests ({data.approved.length})</h2>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setTab("requests")}>Open requests</button>
+                  </div>
+                  <p className="small muted">These requests are approved. Open the chat to arrange handover and payment.</p>
+                  <div className="booking-list">{data.approved.map((rental) => card(rental))}</div>
+                </section>
+              )}
             </>
           )}
 
@@ -249,12 +274,12 @@ export function Dashboard() {
                   <div className="booking-list">{data.pending_requests.outgoing.map((rental) => card(rental))}</div>
                 )}
               </section>
-              {data.approved.length > 0 && (
-                <section className="panel dash-span">
-                  <h2 className="display">Approved rentals ({data.approved.length})</h2>
+              <section className="panel dash-span">
+                <h2 className="display"><Check size={20} /> Approved rentals ({data.approved.length})</h2>
+                {data.approved.length === 0 ? <p className="small muted">No approved rentals yet. When an owner approves a request, it shows here.</p> : (
                   <div className="booking-list">{data.approved.map((rental) => card(rental))}</div>
-                </section>
-              )}
+                )}
+              </section>
             </div>
           )}
 
