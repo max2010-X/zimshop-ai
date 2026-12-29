@@ -162,6 +162,10 @@ export function Home() {
           <a className="btn btn-accent" href="#/studio">Open Studio <ArrowRight size={17} /></a>
         </div>
       </section>
+
+      <p className="tiny muted center" style={{ margin: "18px 0 0" }}>
+        <a href="#/terms">Terms and Conditions</a>
+      </p>
     </div>
   );
 }

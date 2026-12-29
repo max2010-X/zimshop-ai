@@ -11,6 +11,7 @@ import { Assistant } from "./pages/Assistant";
 import { Inbox } from "./pages/Inbox";
 import { Studio } from "./pages/Studio";
 import { Profile } from "./pages/Profile";
+import { Terms } from "./pages/Terms";
 import { Admin } from "./pages/Admin";
 import { OwnerPage } from "./pages/OwnerPage";
 import { Dashboard } from "./pages/Dashboard";
@@ -105,6 +106,7 @@ export default function App() {
   else if (parts[0] === "search") page = <SearchPage />;
   else if (parts[0] === "admin") page = <Admin />;
   else if (parts[0] === "owner") page = <OwnerPage ownerKey={parts[1] || ""} />;
+  else if (parts[0] === "terms") page = <Terms />;
   else page = <Home />;
 
   const bellBadge = unread.unread_messages + unread.unread_notifications;
@@ -164,6 +166,7 @@ export default function App() {
               <a href="#/studio">Lend clothes</a>
               <a href="#/dashboard">Dashboard</a>
               <a href="#/ai">Coral AI</a>
+              <a href="#/terms">Terms</a>
               <a href="#/admin">Staff</a>
             </div>
           </div>
