@@ -171,7 +171,7 @@ function PinListing({ listing, pinned, onToggle }: { listing: Listing; pinned: b
           ) : (
             <div className="photo-fallback">No photo yet</div>
           )}
-          <span className="price-tag">{money(listing.price_per_day)}<small>/day</small></span>
+          <span className="price-tag">{money(listing.price_per_day)}<small>{listing.listing_type === "sale" ? " · for sale" : "/day"}</small></span>
         </div>
         <div className="listing-meta">
           <div className="listing-title">{listing.title}</div>
