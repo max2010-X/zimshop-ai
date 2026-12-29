@@ -52,7 +52,7 @@ export function ListingPage({ id }: { id: string }) {
   const [wished, setWished] = useState(false);
   const [following, setFollowing] = useState(false);
   const [start, setStart] = useState(() => addDays(new Date(), 1));
-  const [end, setEnd] = useState(() => addDays(new Date(), 4));
+  const [end, setEnd] = useState(() => addDays(new Date(), 2));
   const [datesTouched, setDatesTouched] = useState(false);
   const [datesChecked, setDatesChecked] = useState(false);
   const [delivery, setDelivery] = useState("collection");
@@ -108,7 +108,7 @@ export function ListingPage({ id }: { id: string }) {
       const firstDay = days[0].date;
       const free = availability.next_available >= firstDay ? availability.next_available : firstDay;
       setStart(free);
-      setEnd(addDays(new Date(`${free}T12:00:00`), 3));
+      setEnd(addDays(new Date(`${free}T12:00:00`), 1));
     }
   }, [availability, datesChecked, datesTouched, start, end]);
 
@@ -171,7 +171,7 @@ export function ListingPage({ id }: { id: string }) {
   function pickStart(date: string) {
     setDatesTouched(true);
     setStart(date);
-    const minEnd = addDays(new Date(`${date}T12:00:00`), 3);
+    const minEnd = addDays(new Date(`${date}T12:00:00`), 1);
     if (!end || end <= date || end < minEnd) setEnd(minEnd);
     setResult(null);
   }
@@ -306,7 +306,7 @@ export function ListingPage({ id }: { id: string }) {
           <h1 className="display listing-heading">{listing.title}</h1>
           <p className="listing-price">{money(listing.price_per_day)} <span>/ day</span></p>
           <p className="small muted">
-            <ShieldCheck size={15} /> Refundable deposit {money(listing.deposit_amount)} · Minimum 3 days
+            <ShieldCheck size={15} /> Refundable deposit {money(listing.deposit_amount)} · Minimum 1 day
           </p>
           {listing.retail_value > 0 && (
             <p className="small retail-note">Retail price {money(listing.retail_value)}. Rent it for {money(listing.price_per_day)} a day instead of buying it.</p>
@@ -438,7 +438,7 @@ export function ListingPage({ id }: { id: string }) {
                   <div><span>{money(listing.price_per_day)} × {days} day{days === 1 ? "" : "s"}</span><b>{money(subtotal)}</b></div>
                   <div><span>Refundable deposit</span><b>{money(listing.deposit_amount)}</b></div>
                   <div className="total"><span>Estimated total</span><b>{money(total)}</b></div>
-                  {days < 3 && <p className="error small">Minimum rental is 3 days. Choose a later return date.</p>}
+                  {days < 1 && <p className="error small">Minimum rental is 1 day. Choose a later return date.</p>}
                 </div>
               )}
               {!account && (
@@ -478,7 +478,7 @@ export function ListingPage({ id }: { id: string }) {
                 <span className="small">I have read and accept the <a href="#/terms" target="_blank" rel="noreferrer">Terms and Conditions</a>.</span>
               </label>
               <div className="wa-actions">
-                <button className="btn btn-dark full" disabled={submitting || days < 3}>
+                <button className="btn btn-dark full" disabled={submitting || days < 1}>
                   <Calendar size={17} /> {submitting ? "Sending request..." : "Submit rental request"}
                 </button>
                 {callHref && (
