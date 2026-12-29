@@ -2,7 +2,6 @@ export type Profile = { kind: string; city: string; suburb: string; whatsapp: st
 
 export type VerificationInfo = { status: string; note: string; id_type?: string; id_last4?: string };
 export type StandingInfo = { status: string; reason: string; until?: string };
-
 export type Account = {
   key: string;
   name: string;
@@ -44,7 +43,6 @@ export type Person = Owner & {
 };
 
 export type ListingReview = { id: string; rating: number; comment: string; author_name: string; created_at: string };
-
 export type Listing = {
   id: string;
   title: string;
@@ -83,7 +81,6 @@ export type Payment = {
 };
 
 export type BookingReview = { id: string; rating: number; comment: string; author_name: string; author_key: string; created_at: string };
-
 export type Booking = {
   id: string;
   listing_id: string;
@@ -145,7 +142,10 @@ export type Conversation = {
   updated_at: string;
 };
 
-export type ChatMessage = { id: string; sender_key: string; body: string; image_url: string | null; created_at: string };
+export type ChatMessage = {
+  id: string; sender_key: string; body: string; image_url: string | null; created_at: string;
+  read_at?: string | null; mine?: boolean; pending?: boolean; failed?: boolean;
+};
 
 
 export type AvailabilityDay = { date: string; available: boolean; status: string };

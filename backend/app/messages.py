@@ -10,9 +10,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .accounts import account_key, owner_public, require_account
+from .accounts import account_key, key_to_uuid, owner_public, require_account
 from .database import get_session
-from .models import Booking, Conversation, Listing, Message, Notification
+from .models import Booking, Conversation, Listing, Message, Notification, ShopAccount
 
 router = APIRouter(prefix="/api", tags=["messages"])
 
@@ -71,10 +71,12 @@ def conversation_dict(session: Session, row: Conversation, key: str) -> dict[str
     }
 
 
-def _message_dict(row: Message) -> dict[str, Any]:
+def _message_dict(row: Message, viewer_key: str = "") -> dict[str, Any]:
     return {
         "id": str(row.id), "sender_key": row.sender_key, "body": row.body,
         "image_url": row.image_url, "created_at": row.created_at.isoformat() if row.created_at else "",
+        "read_at": row.read_at.isoformat() if row.read_at else None,
+        "mine": row.sender_key == viewer_key,
     }
 
 
@@ -91,47 +93,52 @@ def list_conversations(request: Request, session: Session = Depends(get_session)
 @router.post("/conversations", status_code=status.HTTP_201_CREATED)
 def open_conversation(payload: ConversationPayload, request: Request, session: Session = Depends(get_session)) -> dict[str, Any]:
     """Open or find the chat with an owner about a listing, or about a booking."""
+    from .safety import require_not_restricted
+
     account = require_account(request, session)
     key = account_key(account)
+    require_not_restricted(session, key)
     listing = None
     booking = None
     owner_key = (payload.owner_key or "").strip()
     listing_id = _uuid(payload.listing_id, "Listing")
     booking_id = _uuid(payload.booking_id, "Booking")
-    if listing_id is not None:
-        listing = session.get(Listing, listing_id)
-        if listing is None:
-            raise HTTPException(status_code=404, detail="Listing not found.")
-        owner_key = listing.owner_key
-    elif booking_id is not None:
+    if booking_id is not None:
         booking = session.get(Booking, booking_id)
         if booking is None or key not in (booking.owner_key, booking.renter_key):
             raise HTTPException(status_code=404, detail="Booking not found.")
         listing_id = booking.listing_id
-        owner_key = booking.renter_key if key == booking.owner_key else booking.owner_key
-    if not owner_key:
-        raise HTTPException(status_code=422, detail="Choose a listing or an owner to chat with.")
-    if owner_key == key:
+        renter_key, owner_key = booking.renter_key, booking.owner_key
+    elif listing_id is not None:
+        listing = session.get(Listing, listing_id)
+        if listing is None:
+            raise HTTPException(status_code=404, detail="Listing not found.")
+        renter_key, owner_key = key, listing.owner_key
+    else:
+        if not owner_key:
+            raise HTTPException(status_code=422, detail="Choose a listing or an owner to chat with.")
+        target_id = key_to_uuid(owner_key)
+        if target_id is None or session.get(ShopAccount, target_id) is None:
+            raise HTTPException(status_code=404, detail="That person is not on ZimShop AI.")
+        renter_key = key
+    if owner_key == key or renter_key == owner_key:
         raise HTTPException(status_code=422, detail="You cannot message yourself.")
-    if owner_key == key or (listing is not None and key == listing.owner_key):
-        raise HTTPException(status_code=422, detail="You cannot message yourself about your own item.")
 
     rows = list(session.scalars(select(Conversation).where(
         (Conversation.renter_key == key) | (Conversation.owner_key == key)).order_by(Conversation.created_at.asc())).all())
     found = None
     for row in rows:
-        same_listing = (row.listing_id == listing_id)
         if booking is not None:
             if row.booking_id == booking.id:
                 found = row
                 break
-        elif same_listing and owner_key in (row.owner_key, row.renter_key) and key in (row.owner_key, row.renter_key):
+        elif row.listing_id == listing_id and {row.renter_key, row.owner_key} == {renter_key, owner_key}:
             found = row
             break
     if found is None:
         found = Conversation(
             listing_id=listing_id, booking_id=booking.id if booking else None,
-            renter_key=key, owner_key=owner_key,
+            renter_key=renter_key, owner_key=owner_key,
         )
         session.add(found)
         session.flush()
@@ -156,7 +163,7 @@ def get_messages(conversation_id: str, request: Request, session: Session = Depe
             changed = True
     if changed:
         session.commit()
-    return {"conversation": conversation_dict(session, row, key), "messages": [_message_dict(m) for m in messages]}
+    return {"conversation": conversation_dict(session, row, key), "messages": [_message_dict(m, key) for m in messages]}
 
 
 @router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED)
@@ -167,9 +174,9 @@ def send_message(conversation_id: str, payload: MessagePayload, request: Request
     key = account_key(account)
     require_not_restricted(session, key)
     row = _mine(session, conversation_id, key)
-    body = payload.body.strip()[:2000]
+    body = " ".join(payload.body.replace("\x00", "").splitlines()).strip()[:2000]
     image = (payload.image_url or "").strip()
-    if image and not (image.startswith("/uploads/") or image.startswith("https://")):
+    if image and not image.startswith("/uploads/"):
         raise HTTPException(status_code=422, detail="Upload the photo first.")
     if not body and not image:
         raise HTTPException(status_code=422, detail="Type a message or add a photo.")
@@ -178,7 +185,7 @@ def send_message(conversation_id: str, payload: MessagePayload, request: Request
     row.updated_at = datetime.now(timezone.utc)
     session.commit()
     session.refresh(message)
-    return {"message": _message_dict(message)}
+    return {"message": _message_dict(message, key)}
 
 
 @router.get("/messages/unread-count")
