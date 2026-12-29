@@ -349,7 +349,7 @@ def create_rental_request(payload: RequestPayload, request: Request, session: Se
         raise HTTPException(status_code=422, detail="The collection date cannot be in the past.")
     days = (payload.end_date - payload.start_date).days
     if days < MIN_DAYS:
-        raise HTTPException(status_code=422, detail=f"The minimum rental is {MIN_DAYS} days.")
+        raise HTTPException(status_code=422, detail=f"The minimum rental is {MIN_DAYS} day.")
     if payload.delivery_method not in DELIVERIES:
         raise HTTPException(status_code=422, detail="Choose collection or courier delivery.")
     if listing.delivery != "both" and payload.delivery_method != listing.delivery:
