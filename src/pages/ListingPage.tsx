@@ -214,7 +214,9 @@ export function ListingPage({ id }: { id: string }) {
   async function shareAdvert() {
     if (!listing) return;
     setShared("");
-    const text = `Rent "${listing.title}" for ${money(listing.price_per_day)} a day on ZimShop AI.`;
+    const text = listing.listing_type === "sale"
+      ? `Buy "${listing.title}" for ${money(listing.price_per_day)} on ZimShop AI.`
+      : `Rent "${listing.title}" for ${money(listing.price_per_day)} a day on ZimShop AI.`;
     const done = await shareItemWithPicture({ title: listing.title, text, url: advertLink, imageUrl: photoLink });
     if (!done) {
       const fallbackText = `${text}\n${advertLink}${photoLink ? `\nPhoto: ${photoLink}` : ""}`;
@@ -266,7 +268,12 @@ export function ListingPage({ id }: { id: string }) {
   }
 
   const photos = listing.photos;
-  const shareText = `${listing.title} — ${money(listing.price_per_day)}/day to rent on ZimShop AI. ${advertLink}${photoLink ? ` Photo: ${photoLink}` : ""}`;
+  const isSale = listing.listing_type === "sale";
+  const shareText = isSale
+    ? `${listing.title} — ${money(listing.price_per_day)} to buy on ZimShop AI. ${advertLink}${photoLink ? ` Photo: ${photoLink}` : ""}`
+    : `${listing.title} — ${money(listing.price_per_day)}/day to rent on ZimShop AI. ${advertLink}${photoLink ? ` Photo: ${photoLink}` : ""}`;
+  const orderText = isSale ? `Hi, I want to buy "${listing.title}" for ${money(listing.price_per_day)} on ZimShop AI.\nAdvert: ${advertLink}${photoLink ? `\nPhoto: ${photoLink}` : ""}` : "";
+  const orderLink = isSale ? waLink(ownerPhone, orderText) : "";
   const calendarDays = availability?.days.slice(0, 35) || [];
   const resultWaLink = result?.whatsapp_text ? waLink(result.owner_whatsapp || ownerPhone, result.whatsapp_text) : "";
 
@@ -304,11 +311,13 @@ export function ListingPage({ id }: { id: string }) {
             </div>
           </div>
           <h1 className="display listing-heading">{listing.title}</h1>
-          <p className="listing-price">{money(listing.price_per_day)} <span>/ day</span></p>
-          <p className="small muted">
-            <ShieldCheck size={15} /> Refundable deposit {money(listing.deposit_amount)} · Minimum 1 day
-          </p>
-          {listing.retail_value > 0 && (
+          <p className="listing-price">{money(listing.price_per_day)} <span>{isSale ? "to buy" : "/ day"}</span></p>
+          {!isSale && (
+            <p className="small muted">
+              <ShieldCheck size={15} /> Refundable deposit {money(listing.deposit_amount)} · Minimum 1 day
+            </p>
+          )}
+          {!isSale && listing.retail_value > 0 && (
             <p className="small retail-note">Retail price {money(listing.retail_value)}. Rent it for {money(listing.price_per_day)} a day instead of buying it.</p>
           )}
 
@@ -351,7 +360,8 @@ export function ListingPage({ id }: { id: string }) {
             <ReportBox listingId={listing.id} title={`Report "${listing.title}"`} onCancel={() => setReportOpen(false)} />
           )}
 
-          {/* Availability calendar */}
+          {/* Availability calendar: only for rentals. Sale items are ordered on WhatsApp. */}
+          {!isSale && (
           <div className="booking-box">
             <div className="row between">
               <h3 className="display"><Calendar size={18} /> Availability calendar</h3>
@@ -399,9 +409,25 @@ export function ListingPage({ id }: { id: string }) {
               </div>
             )}
           </div>
+          )}
 
           {listing.is_owner ? (
             <div className="notice">This is your listing. Manage it in <a href="#/studio">Studio</a>, and approve or decline requests in your <a href="#/dashboard">Dashboard</a>.</div>
+          ) : isSale ? (
+            <div className="booking-box wa-box">
+              <h3 className="display">Buy this item on WhatsApp</h3>
+              <p className="small muted">This item is for sale. Message the seller on WhatsApp to agree on the price, delivery and payment. ZimShop AI does not take online payments.</p>
+              <div className="price-box">
+                <div><span>Selling price</span><b>{money(listing.price_per_day)}</b></div>
+                {listing.retail_value > 0 && <div><span>Retail price</span><b>{money(listing.retail_value)}</b></div>}
+              </div>
+              <div className="wa-actions">
+                <a className="btn btn-wa full" href={orderLink} target="_blank" rel="noreferrer"><MessageCircle size={17} /> Order on WhatsApp</a>
+                {callHref && <a className="btn btn-ghost full" href={callHref}><Phone size={16} /> Call {listing.owner.name}</a>}
+                <button type="button" className="btn btn-ghost full" onClick={() => void messageOwner()} disabled={busy}><MessageCircle size={15} /> Inbox message</button>
+              </div>
+              {!ownerPhone && <p className="tiny muted">The seller has not added a WhatsApp number yet. Use the Inbox message button instead.</p>}
+            </div>
           ) : (
             <form className="booking-box wa-box" onSubmit={submitRequest}>
               <h3 className="display">Request this rental</h3>
