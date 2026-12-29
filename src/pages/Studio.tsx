@@ -192,6 +192,7 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
   const [aiBusy, setAiBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   async function addPhotos(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -235,6 +236,10 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
     setError("");
     if (photos.length === 0) {
       setError("Add at least one photo of the item.");
+      return;
+    }
+    if (!termsAccepted) {
+      setError("Please read and accept the Terms and Conditions before saving a listing.");
       return;
     }
     setBusy(true);
@@ -307,10 +312,10 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
       <div className="three">
         <label className="field">
           <span className="label">Size</span>
-          <select className="select" value={size} onChange={(event) => setSize(event.target.value)}>
-            <option value="">Choose size</option>
-            {meta.sizes.map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
+          <input className="input" value={size} onChange={(event) => setSize(event.target.value)} list="studio-sizes" placeholder="e.g. M, L, XL or 38" maxLength={30} />
+          <datalist id="studio-sizes">
+            {meta.sizes.map((value) => <option key={value} value={value} />)}
+          </datalist>
         </label>
         <label className="field">
           <span className="label">Colour</span>
@@ -349,9 +354,10 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
         </label>
         <label className="field">
           <span className="label">Town</span>
-          <select className="select" value={city} onChange={(event) => setCity(event.target.value)}>
-            {meta.cities.map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
+          <input className="input" value={city} onChange={(event) => setCity(event.target.value)} list="studio-towns" placeholder="e.g. Harare, Bulawayo, Mutare" maxLength={80} required />
+          <datalist id="studio-towns">
+            {meta.cities.map((value) => <option key={value} value={value} />)}
+          </datalist>
         </label>
         <label className="field">
           <span className="label">Suburb / area</span>
@@ -369,6 +375,10 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
       </div>
 
       {error && <p className="error">{error}</p>}
+      <label className="field checkbox-field" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
+        <span className="small">I have read and accept the <a href="#/terms" target="_blank" rel="noreferrer">Terms and Conditions</a>, including the clothing hygiene rule.</span>
+      </label>
       <div className="row">
         <button className="btn btn-dark" disabled={busy || uploading}>{busy ? "Saving..." : listing ? "Save changes" : "Publish listing"}</button>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>

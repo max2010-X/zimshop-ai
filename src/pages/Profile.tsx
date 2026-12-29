@@ -154,7 +154,6 @@ export function Profile() {
   return (
     <div className="wrap profile-page li-profile">
       <section className="li-card li-head-card">
-        <div className="li-cover" aria-hidden="true" />
         <div className="li-head-body">
           <div className="li-avatar-wrap">
             {avatarUrl
@@ -383,10 +382,10 @@ export function Profile() {
               <div className="two">
                 <label className="field">
                   <span className="label">Town</span>
-                  <select className="select" value={city} onChange={(event) => setCity(event.target.value)}>
-                    <option value="">Choose town</option>
-                    {(meta?.cities || []).map((value) => <option key={value} value={value}>{value}</option>)}
-                  </select>
+                  <input className="input" value={city} onChange={(event) => setCity(event.target.value)} list="profile-towns" placeholder="e.g. Harare, Bulawayo, Mutare" maxLength={80} />
+                  <datalist id="profile-towns">
+                    {(meta?.cities || []).map((value) => <option key={value} value={value} />)}
+                  </datalist>
                 </label>
                 <label className="field">
                   <span className="label">Suburb / area</span>

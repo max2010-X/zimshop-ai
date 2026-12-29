@@ -63,6 +63,7 @@ export function ListingPage({ id }: { id: string }) {
   const [reportOpen, setReportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shared, setShared] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -227,6 +228,10 @@ export function ListingPage({ id }: { id: string }) {
     event.preventDefault();
     if (!listing) return;
     if (!account) return openAuth("login");
+    if (!termsAccepted) {
+      setFormError("Please read and accept the Terms and Conditions before sending a rental request.");
+      return;
+    }
     setFormError("");
     setResult(null);
     setSubmitting(true);
@@ -468,6 +473,10 @@ export function ListingPage({ id }: { id: string }) {
                   </div>
                 )
               )}
+              <label className="field" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
+                <span className="small">I have read and accept the <a href="#/terms" target="_blank" rel="noreferrer">Terms and Conditions</a>.</span>
+              </label>
               <div className="wa-actions">
                 <button className="btn btn-dark full" disabled={submitting || days < 3}>
                   <Calendar size={17} /> {submitting ? "Sending request..." : "Submit rental request"}
