@@ -35,7 +35,8 @@ export default function App() {
   const [path, queryString] = view.split("?");
   const parts = path.split("/");
   const params = new URLSearchParams(queryString || "");
-  const activeTab = parts.length === 1 && KEPT_TABS.includes(tabName(path)) ? tabName(path) : null;
+  const first = parts[0] || "home";
+  const activeTab = (parts.length === 1 || (parts[0] === "inbox" && parts.length === 2)) && KEPT_TABS.includes(tabName(first)) ? tabName(first) : null;
 
   const [openTabs, setOpenTabs] = useState<string[]>(() => (activeTab ? [activeTab] : []));
   const scrollMemory = useRef<Record<string, number>>({});
