@@ -1,102 +1,109 @@
-import { useEffect, useState } from "react";
-import { MapPin, Package, User as UserIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { api, photoUrl } from "../api";
-import { Empty, ListingCard, Spinner, money } from "../ui";
-import type { Listing, Owner } from "../types";
+import { useAuth } from "../auth";
+import { Empty, Spinner, Stars, money } from "../ui";
+import type { Owner } from "../types";
 
-type OwnerProfile = Owner & { bio: string; interests: string[] };
-type OwnerResponse = { owner: OwnerProfile; listings: Listing[] };
+type OwnerListing = {
+  id: string; title: string; price_per_day: number; listing_type?: string; category: string; size: string; colour: string;
+  city: string; suburb: string; photos: string[]; deposit_amount: number;
+};
+type OwnerReview = { id: string; rating: number; comment: string; author_name: string; created_at: string };
+type Data = { owner: Owner; listings: OwnerListing[]; reviews: OwnerReview[] };
 
 export function OwnerPage({ ownerKey }: { ownerKey: string }) {
-  const [data, setData] = useState<OwnerResponse | null>(null);
+  const { account, openAuth } = useAuth();
+  const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [following, setFollowing] = useState(false);
 
-  useEffect(() => {
-    let live = true;
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
-    (async () => {
-      try {
-        const res = await api<OwnerResponse>(`/api/owners/${ownerKey}`);
-        if (live) setData(res);
-      } catch (err) {
-        if (live) setError(err instanceof Error ? err.message : "Could not load this owner.");
-      } finally {
-        if (live) setLoading(false);
-      }
-    })();
-    return () => { live = false; };
+    try {
+      const result = await api<Data>(`/api/owners/${ownerKey}`);
+      setData(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load that owner.");
+    } finally {
+      setLoading(false);
+    }
   }, [ownerKey]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function toggleFollow() {
+    if (!account) return openAuth();
+    try {
+      const result = await api<{ following: boolean }>(`/api/owners/${ownerKey}/follow`, { method: "POST" });
+      setFollowing(result.following);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Could not follow.");
+    }
+  }
 
   if (loading) return <div className="wrap"><Spinner /></div>;
   if (error || !data) {
-    return <div className="wrap"><Empty title="Owner not found" text={error || "This owner may have been removed."}><a className="btn btn-dark" href="#/browse">Browse rentals</a></Empty></div>;
+    return <div className="wrap"><Empty title="Owner not found" text={error}><a className="btn btn-dark" href="#/browse">Browse rentals</a></Empty></div>;
   }
-
-  const { owner, listings } = data;
-  const active = listings.filter((item) => item.is_active);
+  const { owner, listings, reviews } = data;
+  const isMe = account?.key === owner.key;
 
   return (
     <div className="wrap owner-page">
       <a className="back-link" href="#/browse">← Back to browse</a>
       <section className="owner-hero">
-        <div className="owner-avatar">
-          {owner.avatar_url ? (
-            <img src={photoUrl(owner.avatar_url)} alt={owner.name} />
-          ) : (
-            <span className="avatar-letter lg">{owner.name.slice(0, 1).toUpperCase()}</span>
-          )}
-        </div>
-        <div className="owner-info">
-          <h1 className="display">{owner.name}</h1>
-          <p className="small muted">{owner.kind_label} · {owner.city || "Zimbabwe"}</p>
-          {owner.verified && <span className="verified">Verified lender</span>}
+        {owner.avatar_url ? <img className="avatar xl" src={photoUrl(owner.avatar_url)} alt="" /> : <span className="avatar-letter xl">{owner.name.slice(0, 1).toUpperCase()}</span>}
+        <div className="owner-hero-text">
+          <span className="eyebrow">{owner.kind_label}</span>
+          <h1 className="display">{owner.name} {owner.verified && <span className="verified">✓ Verified</span>}</h1>
+          <p className="muted">{owner.city}{owner.suburb ? `, ${owner.suburb}` : ""} · {listings.length} item{listings.length === 1 ? "" : "s"} for rent</p>
+          {owner.reviews > 0 ? (
+            <p className="small"><Stars value={owner.rating} /> <span className="muted">{owner.rating} from {owner.reviews} review{owner.reviews === 1 ? "" : "s"}</span></p>
+          ) : <p className="small muted">No reviews yet</p>}
           {owner.bio && <p className="owner-bio">{owner.bio}</p>}
-          {owner.interests.length > 0 && (
-            <div className="chips">
-              {owner.interests.map((tag) => <span className="chip static" key={tag}>{tag}</span>)}
-            </div>
-          )}
-          <p className="small"><MapPin size={14} /> {owner.city || "Zimbabwe"}</p>
-          {owner.whatsapp && <p className="small">WhatsApp: {owner.whatsapp}</p>}
+          {!isMe && <button className="btn btn-dark btn-sm" onClick={() => void toggleFollow()}>{following ? "Following ✓" : "Follow owner"}</button>}
         </div>
       </section>
 
       <section className="section">
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">Wardrobe</span>
-            <h2 className="display">Items from {owner.name}</h2>
-          </div>
-          <span className="small muted">{active.length} live</span>
-        </div>
-        {active.length === 0 ? (
-          <Empty title="No live items yet" text="This owner has not listed anything available right now." />
-        ) : (
+        <h2 className="display">Items listed</h2>
+        {listings.length === 0 ? <Empty title="No live items" text="This owner has no items listed right now." /> : (
           <div className="grid">
-            {active.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
+            {listings.map((item) => (
+              <a className="listing-card" key={item.id} href={`#/listing/${item.id}`}>
+                <div className="listing-photo">
+                  {item.photos[0] ? <img src={photoUrl(item.photos[0])} alt={item.title} loading="lazy" /> : <div className="photo-fallback">No photo yet</div>}
+                  <span className="price-tag">{money(item.price_per_day)}<small>{item.listing_type === "sale" ? " · for sale" : "/day"}</small></span>
+                </div>
+                <div className="listing-meta">
+                  <div className="listing-title">{item.title}</div>
+                  <div className="listing-sub">{item.category}{item.size ? ` · Size ${item.size}` : ""}{item.colour ? ` · ${item.colour}` : ""}</div>
+                  <div className="listing-owner">{item.city}{item.suburb ? `, ${item.suburb}` : ""}</div>
+                </div>
+              </a>
+            ))}
           </div>
         )}
       </section>
 
-      <section className="section">
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">Trust</span>
-            <h2 className="display">Reviews</h2>
-          </div>
-        </div>
-        {owner.reviews > 0 ? (
+      {reviews.length > 0 && (
+        <section className="section">
+          <h2 className="display">Reviews from completed rentals</h2>
           <div className="reviews">
-            <p><b>{owner.rating.toFixed(1)}</b> out of 5 · {owner.reviews} review{owner.reviews === 1 ? "" : "s"}</p>
+            {reviews.map((review) => (
+              <div className="review" key={review.id}>
+                <Stars value={review.rating} />
+                <p>{review.comment || "No words, just stars."}</p>
+                <span className="small muted">{review.author_name}</span>
+              </div>
+            ))}
           </div>
-        ) : (
-          <p className="muted small">No reviews yet for this owner.</p>
-        )}
-      </section>
-
-      <p className="tiny muted center">ZimShop AI does not take online payments. Agree rent and deposit directly with the owner. Never send money before you are sure the item and the owner are real.</p>
+        </section>
+      )}
     </div>
   );
 }
