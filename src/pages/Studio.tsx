@@ -11,7 +11,7 @@ type Summary = {
 
 type Payload = {
   title: string; description: string; category: string; size: string; colour: string; brand: string;
-  condition: string; price_per_day: number; deposit_amount: number; retail_value: number;
+  condition: string; listing_type: string; price_per_day: number; deposit_amount: number; retail_value: number;
   city: string; suburb: string; delivery: string; photos: string[]; is_active: boolean;
 };
 
@@ -19,6 +19,7 @@ function toPayload(listing: Listing): Payload {
   return {
     title: listing.title, description: listing.description, category: listing.category, size: listing.size,
     colour: listing.colour, brand: listing.brand, condition: listing.condition,
+    listing_type: (listing as any).listing_type || "rent",
     price_per_day: listing.price_per_day, deposit_amount: listing.deposit_amount,
     retail_value: listing.retail_value, city: listing.city, suburb: listing.suburb,
     delivery: listing.delivery, photos: listing.photos, is_active: listing.is_active,
@@ -152,8 +153,9 @@ export function Studio() {
                 <div className="studio-info">
                   <b>{listing.title}</b>
                   <span className="small muted">{listing.category} · {listing.size || "Size n/a"} · {listing.city}</span>
-                  <span className="price-line">{money(listing.price_per_day)} / day · deposit {money(listing.deposit_amount)}</span>
+                  <span className="price-line">{(listing as any).listing_type === "sale" ? `For sale · ${money(listing.price_per_day)}` : `${money(listing.price_per_day)} / day · deposit ${money(listing.deposit_amount)}`}</span>
                   <span className={listing.is_active ? "status status-completed" : "status status-declined"}>{listing.is_active ? "Live" : "Hidden"}</span>
+                  {(listing as any).listing_type === "sale" && <span className="status">For sale</span>}
                 </div>
                 <div className="studio-actions">
                   <a className="btn btn-ghost btn-sm" href={`#/listing/${listing.id}`}>View</a>
@@ -181,6 +183,7 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
   const [colour, setColour] = useState(base?.colour || "");
   const [brand, setBrand] = useState(base?.brand || "");
   const [condition, setCondition] = useState(base?.condition || meta.conditions[2] || "Good");
+  const [listingType, setListingType] = useState(base?.listing_type || "rent");
   const [price, setPrice] = useState(base ? String(base.price_per_day) : "");
   const [deposit, setDeposit] = useState(base ? String(base.deposit_amount) : "");
   const [retailValue, setRetailValue] = useState(base ? String(base.retail_value) : "");
@@ -245,7 +248,7 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
     setBusy(true);
     const payload: Payload = {
       title: title.trim(), description: description.trim(), category, size, colour: colour.trim(), brand: brand.trim(),
-      condition, price_per_day: Number(price), deposit_amount: Number(deposit || 0), retail_value: Number(retailValue || 0),
+      condition, listing_type: listingType, price_per_day: Number(price), deposit_amount: listingType === "sale" ? 0 : Number(deposit || 0), retail_value: Number(retailValue || 0),
       city, suburb: suburb.trim(), delivery, photos, is_active: base?.is_active ?? true,
     };
     try {
@@ -301,12 +304,25 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
         </label>
       </div>
 
+      <div className="field">
+        <span className="label">Are you renting this item or selling it?</span>
+        <div className="seg">
+          <button type="button" className={listingType === "rent" ? "seg-btn active" : "seg-btn"} onClick={() => setListingType("rent")}>For rent</button>
+          <button type="button" className={listingType === "sale" ? "seg-btn active" : "seg-btn"} onClick={() => setListingType("sale")}>For sale</button>
+        </div>
+        <span className="tiny muted">
+          {listingType === "sale"
+            ? "Buyers will order this item on WhatsApp. No rental requests are sent for sale items."
+            : "Renters pick dates and send you a rental request to approve or decline."}
+        </span>
+      </div>
+
       <label className="field">
         <span className="label row between">
           <span>Description</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void writeWithAi()} disabled={aiBusy}><Sparkles size={14} /> {aiBusy ? "Writing..." : "Write with AI"}</button>
         </span>
-        <textarea className="textarea" value={description} onChange={(event) => setDescription(event.target.value)} rows={4} maxLength={2000} placeholder="Tell renters what makes this piece special." />
+        <textarea className="textarea" value={description} onChange={(event) => setDescription(event.target.value)} rows={4} maxLength={2000} placeholder={listingType === "sale" ? "Tell buyers what makes this piece special." : "Tell renters what makes this piece special."} />
       </label>
 
       <div className="three">
@@ -338,13 +354,15 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
           <input className="input" value={brand} onChange={(event) => setBrand(event.target.value)} maxLength={80} placeholder="e.g. Zara" />
         </label>
         <label className="field">
-          <span className="label">Price per day (USD)</span>
-          <input className="input" type="number" min={0.5} step={0.5} value={price} onChange={(event) => setPrice(event.target.value)} required placeholder="e.g. 12" />
+          <span className="label">{listingType === "sale" ? "Selling price (USD)" : "Price per day (USD)"}</span>
+          <input className="input" type="number" min={0.5} step={0.5} value={price} onChange={(event) => setPrice(event.target.value)} required placeholder={listingType === "sale" ? "e.g. 45" : "e.g. 12"} />
         </label>
-        <label className="field">
-          <span className="label">Refundable deposit (USD)</span>
-          <input className="input" type="number" min={0} step={0.5} value={deposit} onChange={(event) => setDeposit(event.target.value)} placeholder="e.g. 40" />
-        </label>
+        {listingType === "rent" ? (
+          <label className="field">
+            <span className="label">Refundable deposit (USD)</span>
+            <input className="input" type="number" min={0} step={0.5} value={deposit} onChange={(event) => setDeposit(event.target.value)} placeholder="e.g. 40" />
+          </label>
+        ) : <span className="field" aria-hidden="true" />}
       </div>
 
       <div className="three">
@@ -366,7 +384,7 @@ function ListingForm({ listing, meta, onCancel, onSaved }: {
       </div>
 
       <div className="field">
-        <span className="label">How renters get it</span>
+        <span className="label">{listingType === "sale" ? "How buyers get it" : "How renters get it"}</span>
         <div className="seg">
           {meta.deliveries.map((item) => (
             <button type="button" key={item.value} className={delivery === item.value ? "seg-btn active" : "seg-btn"} onClick={() => setDelivery(item.value)}>{item.label}</button>
