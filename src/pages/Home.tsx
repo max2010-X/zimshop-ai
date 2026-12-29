@@ -8,7 +8,7 @@ const HOME_LISTINGS = "/api/listings?limit=60&sort=featured";
 
 const STEPS = [
   { n: "01", t: "Discover", d: "Swipe outfits near you or search in plain words." },
-  { n: "02", t: "Pick your dates", d: "Every item has its own calendar. Choose collection and return dates (3 days minimum)." },
+  { n: "02", t: "Pick your dates", d: "Every item has its own calendar. Choose collection and return dates (1 day minimum)." },
   { n: "03", t: "Send a rental request", d: "The first valid request holds the dates. If they are taken, you join the waiting queue." },
   { n: "04", t: "Owner approves", d: "Approve or decline in the Dashboard. A WhatsApp message with the request details opens for you." },
   { n: "05", t: "Wear it", d: "Collect in person or get it delivered. Pay and deposit are agreed directly with the owner." },

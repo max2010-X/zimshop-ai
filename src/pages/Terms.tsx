@@ -42,7 +42,7 @@ export function Terms() {
 
       <section className="panel">
         <h2 className="display">4. Rental periods and return deadlines</h2>
-        <p className="small">The minimum rental period on ZimShop AI is 3 days. The borrower must collect and return the item on the dates agreed in the request. The return date is the deadline. Keeping the item past that date is a late return.</p>
+        <p className="small">The minimum rental period on ZimShop AI is 1 day. The borrower must collect and return the item on the dates agreed in the request. The return date is the deadline. Keeping the item past that date is a late return.</p>
       </section>
 
       <section className="panel">
