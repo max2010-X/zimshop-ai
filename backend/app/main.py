@@ -103,6 +103,19 @@ def serve_upload(relative: str, request: Request) -> Response:
     return Response(content=body, status_code=code, media_type=content_type, headers=headers)
 
 
+def _ensure_listing_type_column() -> None:
+    """Add the listing_type column to old databases (SQLite and Postgres)."""
+    from sqlalchemy import inspect, text
+    try:
+        columns = {row["name"] for row in inspect(engine).get_columns("rental_listings")}
+    except Exception:
+        columns = set()
+    if "listing_type" in columns:
+        return
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE rental_listings ADD COLUMN listing_type VARCHAR(10) NOT NULL DEFAULT 'rent'"))
+
+
 @app.on_event("startup")
 def initialize_database() -> None:
     if production_mode:
@@ -118,6 +131,7 @@ def initialize_database() -> None:
         if os.getenv("ALLOW_DEV_ORIGINS", "").strip().casefold() == "true":
             raise RuntimeError("ALLOW_DEV_ORIGINS must be off in production.")
     Base.metadata.create_all(bind=engine)
+    _ensure_listing_type_column()
 
 
 @app.get("/health")
