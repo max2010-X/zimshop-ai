@@ -181,7 +181,7 @@ export default function App() {
       <nav className="bottom-nav" aria-label="Bottom">
         <a href="#/" aria-label="Home" className={tab === "home" ? "active" : ""}><HomeIcon size={21} /><span>Home</span></a>
         <a href="#/discover" aria-label="Discover" className={tab === "discover" ? "active" : ""}><Layers size={21} /><span>Discover</span></a>
-        <a href="#/ai" aria-label="Coral" className={tab === "ai" ? "center active" : "center"}><img className="bottom-ai-logo" src="/favicon-192.png" alt="" /><span>Coral</span></a>
+        <a href="#/ai" className={tab === "ai" ? "center active" : "center"} aria-label="Coral AI"><img className="bottom-ai-logo" src="/favicon-192.png" alt="" /><span>Coral</span></a>
         <a href="#/inbox" aria-label="Inbox" className={tab === "inbox" ? "has-badge active" : "has-badge"}>
           <MessageCircle size={21} /><span>Inbox</span>
           {bellBadge > 0 && <span className="badge-count">{bellBadge > 99 ? "99+" : bellBadge}</span>}
