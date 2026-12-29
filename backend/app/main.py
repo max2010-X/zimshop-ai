@@ -22,6 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
 from .accounts import router as accounts_router
+from .feedback import router as feedback_router
 from .assistant import router as assistant_router
 from .bookings import router as bookings_router
 from .database import Base, engine
@@ -62,6 +63,7 @@ app.add_middleware(
 )
 
 app.include_router(accounts_router)
+app.include_router(feedback_router)
 app.include_router(uploads_router)
 app.include_router(rental_router)
 app.include_router(scheduling_router)
