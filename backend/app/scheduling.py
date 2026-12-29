@@ -484,6 +484,19 @@ def _conversation_id(session: Session, booking: Booking, key: str) -> str | None
     return str(row.id) if row else None
 
 
+def _ensure_conversation(session: Session, booking: Booking) -> Conversation:
+    """Make sure a renter and owner have a chat linked to this rental."""
+    row = session.scalar(select(Conversation).where(Conversation.booking_id == booking.id))
+    if row is None:
+        row = Conversation(
+            listing_id=booking.listing_id, booking_id=booking.id,
+            renter_key=booking.renter_key, owner_key=booking.owner_key,
+        )
+        session.add(row)
+        session.flush()
+    return row
+
+
 @router.post("/rentals/{booking_id}/approve")
 def approve_rental(booking_id: str, request: Request, session: Session = Depends(get_session), payload: NotePayload | None = None) -> dict[str, Any]:
     account = require_account(request, session)
@@ -498,8 +511,10 @@ def approve_rental(booking_id: str, request: Request, session: Session = Depends
         raise HTTPException(status_code=409, detail="Another booking already holds those dates.")
     booking.status = "approved"
     booking.status_note = "Approved by the owner. Arrange handover and payment directly with the renter." + _status_note(booking, payload.note if payload else "")
+    chat = _ensure_conversation(session, booking)
     notify(session, booking.renter_key, "rental", f"Request approved for \"{booking.item_title}\"",
-           f"{booking.start_date.isoformat()} to {booking.end_date.isoformat()} was approved. Message the owner to arrange handover.", "#/dashboard")
+           f"{booking.start_date.isoformat()} to {booking.end_date.isoformat()} was approved. "
+           "Open your requests to see it, and message the owner to arrange handover.", "#/dashboard?tab=requests")
     recalculate_queue(session, booking.listing_id)
     log_activity(session, key, "request_approved", str(booking.id), booking.item_title)
     session.commit()
@@ -516,7 +531,7 @@ def decline_rental(booking_id: str, request: Request, session: Session = Depends
     booking.status = "declined"
     booking.status_note = "Declined by the owner." + _status_note(booking, payload.note if payload else "")
     notify(session, booking.renter_key, "rental", f"Request declined for \"{booking.item_title}\"",
-           "The owner declined these dates. The dates are now free for other renters." + _status_note(booking, payload.note if payload else ""), f"#/listing/{booking.listing_id}")
+           "The owner declined these dates. The dates are now free for other renters." + _status_note(booking, payload.note if payload else ""), "#/dashboard?tab=requests")
     recalculate_queue(session, booking.listing_id)
     log_activity(session, key, "request_declined", str(booking.id), booking.item_title)
     session.commit()
