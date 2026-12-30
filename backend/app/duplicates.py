@@ -2,22 +2,19 @@
 
 Every listing is fingerprinted before it can be published:
 - each photo gets a perceptual difference hash (dHash), so the same item is
-  recognised even from a resized, recompressed or edited photo,
-- the title, description and attributes become a text fingerprint (tokens and
-  a normalised title), so the same item is recognised after a rename or a
-  rewrite.
+  recognised even from a resized, recompressed or edited photo.
 
-A submitted item is compared against every stored fingerprint, including
-items that were deleted. A duplicate blocks publication and is saved for
-admin review. Different items in the same category (for example two different
-shirts) are allowed because a category match alone is never enough.
+A submitted item is compared against the photos of active listings only.
+Names, sizes, brands, prices, conditions and descriptions are never used to
+decide a duplicate. A duplicate blocks publication and is saved for admin
+review. When a listing is deleted, its fingerprint is deleted too, so the same
+item can be added again later.
 """
 from __future__ import annotations
 
 import hashlib
 import io
 import re
-from difflib import SequenceMatcher
 from typing import Any
 
 from PIL import Image
@@ -102,70 +99,40 @@ def build_fingerprint(
 
 
 def _compare(candidate: dict[str, Any], row: ProductFingerprint) -> dict[str, Any] | None:
-    cand_tokens = set(candidate.get("tokens") or [])
-    row_tokens = set(row.tokens or [])
-    union = cand_tokens | row_tokens
-    jaccard = len(cand_tokens & row_tokens) / len(union) if union else 0.0
-    title_sim = SequenceMatcher(None, candidate.get("title_text") or "", row.title_text or "").ratio()
-
+    """Compare photos only. Text, brand, size and price are ignored."""
     best_hamming = 64
     for left in candidate.get("image_hashes") or []:
         for right in row.image_hashes or []:
             best_hamming = min(best_hamming, _hamming(left, right))
 
-    same_category = bool(candidate.get("category")) and (candidate.get("category") or "").casefold() == (row.category or "").casefold()
-    same_brand = bool(candidate.get("brand")) and (candidate.get("brand") or "").casefold() == (row.brand or "").casefold()
-    same_colour = bool(candidate.get("colour")) and (candidate.get("colour") or "").casefold() == (row.colour or "").casefold()
-    same_size = bool(candidate.get("size")) and (candidate.get("size") or "").casefold() == (row.size or "").casefold()
-    same_condition = bool(candidate.get("condition")) and (candidate.get("condition") or "").casefold() == (row.condition or "").casefold()
-    attribute_matches = sum([same_brand, same_colour, same_size])
-
-    reasons: list[str] = []
-    visual = False
     if best_hamming <= 8:
-        visual = True
-        reasons.append("The photos match a product that is already on ZimShop AI")
-    elif best_hamming <= 13 and (attribute_matches >= 1 or title_sim >= 0.5):
-        visual = True
-        reasons.append("The photos look very similar to a product that is already on ZimShop AI")
-
-    text_duplicate = False
-    if len(candidate.get("title_text") or "") >= 6 and title_sim >= 0.86:
-        text_duplicate = True
-        reasons.append("The product name matches an existing listing")
-    if jaccard >= 0.72:
-        text_duplicate = True
-        reasons.append("The description matches an existing listing")
-    if same_category and same_brand and same_colour and same_size and same_condition and (
-        title_sim >= 0.45 or jaccard >= 0.4
-    ):
-        text_duplicate = True
-        reasons.append("The brand, colour, size, condition and category match an existing listing")
-
-    if not visual and not text_duplicate:
+        reason = "The photos match a product that is already on ZimShop AI"
+    elif best_hamming <= 12:
+        reason = "The photos look very similar to a product that is already on ZimShop AI"
+    else:
         return None
 
     image_score = max(0.0, 1.0 - best_hamming / 64.0)
-    score = round(max(image_score if visual else 0.0, jaccard, title_sim), 3)
-    if not reasons:
-        reasons.append("This product is substantially the same as an existing listing")
     return {
         "fingerprint_id": str(row.id),
         "listing_id": str(row.listing_id) if row.listing_id else None,
         "title": row.title,
         "owner_key": row.owner_key,
         "status": row.status,
-        "reasons": reasons,
-        "score": score,
-        "text_similarity": round(jaccard, 3),
-        "title_similarity": round(title_sim, 3),
+        "reasons": [reason],
+        "score": round(image_score, 3),
+        "text_similarity": 0.0,
+        "title_similarity": 0.0,
         "image_distance": best_hamming,
     }
 
 
 def find_duplicate(session: Session, candidate: dict[str, Any], exclude_listing_id: Any = None) -> dict[str, Any] | None:
-    """Scan the whole fingerprint database (active and deleted) for a match."""
-    rows = list(session.scalars(select(ProductFingerprint).order_by(ProductFingerprint.created_at.desc())).all())
+    """Scan fingerprints of live listings for a photo match. Deleted listings are not scanned."""
+    rows = list(session.scalars(select(ProductFingerprint).where(
+        ProductFingerprint.status != "deleted",
+        ProductFingerprint.listing_id.is_not(None),
+    ).order_by(ProductFingerprint.created_at.desc())).all())
     best: dict[str, Any] | None = None
     for row in rows:
         if exclude_listing_id is not None and row.listing_id == exclude_listing_id:
@@ -205,15 +172,10 @@ def save_fingerprint(session: Session, listing: Listing, candidate: dict[str, An
     return row
 
 
-def mark_fingerprint_deleted(session: Session, listing_id: Any) -> None:
-    """Keep the fingerprint after a listing is deleted so re-uploading stays blocked."""
-    from datetime import datetime, timezone
-
-    row = session.scalar(select(ProductFingerprint).where(ProductFingerprint.listing_id == listing_id))
-    if row is not None:
-        row.status = "deleted"
-        row.listing_id = None
-        row.deleted_at = datetime.now(timezone.utc)
+def delete_fingerprint(session: Session, listing_id: Any) -> None:
+    """Delete the fingerprint with the listing so the same item can be added again."""
+    for row in session.scalars(select(ProductFingerprint).where(ProductFingerprint.listing_id == listing_id)).all():
+        session.delete(row)
 
 
 def flag_blocked_listing(session: Session, owner_key: str, payload: dict[str, Any], match: dict[str, Any]) -> FlaggedListing:
@@ -245,6 +207,6 @@ def duplicate_message(match: dict[str, Any]) -> str:
     title = match.get("title") or "an existing listing"
     return (
         f"Duplicate product blocked. {reason}: \"{title}\". "
-        "The same product cannot be published twice, even with new photos, a new name or another account. "
-        "If this is a different product, change the photos or details so it is clearly different, or ask staff to review it."
+        "The same product photos cannot be published twice, even from another account. "
+        "Use different photos if this is a different product, or ask staff to review it."
     )
