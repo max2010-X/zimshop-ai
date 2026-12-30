@@ -116,6 +116,40 @@ def _ensure_listing_type_column() -> None:
         connection.execute(text("ALTER TABLE rental_listings ADD COLUMN listing_type VARCHAR(10) NOT NULL DEFAULT 'rent'"))
 
 
+# Tables kept when the old data tables are rebuilt: accounts, sign-in sessions,
+# private account details, standing, profiles, checks and uploaded photos.
+KEEP_TABLES = {
+    "shop_accounts", "account_sessions", "media_blobs",
+    "rental_account_details", "rental_account_standing",
+    "rental_owner_profiles", "rental_verifications", "rental_interests",
+}
+SCHEMA_VERSION = 2
+
+
+def _reset_old_tables() -> None:
+    """Run once: drop old data tables, keep account tables, then create fresh tables."""
+    from sqlalchemy import inspect, text
+    from sqlalchemy.schema import CreateTable
+    inspector = inspect(engine)
+    with engine.begin() as connection:
+        if "schema_versions" not in inspector.get_table_names():
+            connection.execute(text("CREATE TABLE schema_versions (version INTEGER NOT NULL)"))
+        row = connection.execute(text("SELECT version FROM schema_versions")).first()
+        if row is not None and int(row[0]) >= SCHEMA_VERSION:
+            return
+        drop_suffix = " CASCADE" if engine.dialect.name == "postgresql" else ""
+        for name in inspector.get_table_names():
+            if name in KEEP_TABLES or name == "schema_versions" or name.startswith("sqlite_"):
+                continue
+            connection.execute(text(f'DROP TABLE IF EXISTS "{name}"{drop_suffix}'))
+        for table in Base.metadata.sorted_tables:
+            if table.name in KEEP_TABLES:
+                continue
+            connection.execute(CreateTable(table, if_not_exists=True))
+        connection.execute(text("DELETE FROM schema_versions"))
+        connection.execute(text("INSERT INTO schema_versions (version) VALUES (:version)"), {"version": SCHEMA_VERSION})
+
+
 @app.on_event("startup")
 def initialize_database() -> None:
     if production_mode:
@@ -130,6 +164,7 @@ def initialize_database() -> None:
             raise RuntimeError("Production CORS_ORIGINS must contain only explicit HTTPS origins.")
         if os.getenv("ALLOW_DEV_ORIGINS", "").strip().casefold() == "true":
             raise RuntimeError("ALLOW_DEV_ORIGINS must be off in production.")
+    _reset_old_tables()
     Base.metadata.create_all(bind=engine)
     _ensure_listing_type_column()
 
