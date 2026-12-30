@@ -178,6 +178,11 @@ def delete_fingerprint(session: Session, listing_id: Any) -> None:
         session.delete(row)
 
 
+def mark_fingerprint_deleted(session: Session, listing_id: Any) -> None:
+    """Delete the fingerprint with the listing so the same item can be added again."""
+    delete_fingerprint(session, listing_id)
+
+
 def flag_blocked_listing(session: Session, owner_key: str, payload: dict[str, Any], match: dict[str, Any]) -> FlaggedListing:
     row = FlaggedListing(
         owner_key=owner_key,
