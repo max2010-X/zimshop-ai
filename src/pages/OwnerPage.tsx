@@ -74,15 +74,19 @@ export function OwnerPage({ ownerKey }: { ownerKey: string }) {
         {listings.length === 0 ? <Empty title="No live items" text="This owner has no items listed right now." /> : (
           <div className="grid">
             {listings.map((item) => (
-              <a className="listing-card" key={item.id} href={`#/listing/${item.id}`}>
+              <a className="listing-card sc-card" key={item.id} href={`#/listing/${item.id}`}>
                 <div className="listing-photo">
                   {item.photos[0] ? <img src={photoUrl(item.photos[0])} alt={item.title} loading="lazy" /> : <div className="photo-fallback">No photo yet</div>}
-                  <span className="price-tag">{money(item.price_per_day)}<small>{item.listing_type === "sale" ? " · for sale" : "/day"}</small></span>
+                  {item.listing_type === "sale" && <span className="badge-sale">For sale</span>}
                 </div>
                 <div className="listing-meta">
+                  <div className="sc-tags">
+                    {item.size && <span className="sc-tag">Size {item.size}</span>}
+                    <span className={item.listing_type === "sale" ? "sc-tag sale" : "sc-tag"}>{item.category}</span>
+                  </div>
                   <div className="listing-title">{item.title}</div>
-                  <div className="listing-sub">{item.category}{item.size ? ` · Size ${item.size}` : ""}{item.colour ? ` · ${item.colour}` : ""}</div>
-                  <div className="listing-owner">{item.city}{item.suburb ? `, ${item.suburb}` : ""}</div>
+                  <div className="sc-price">{money(item.price_per_day)}<small>{item.listing_type === "sale" ? " · for sale" : "/day"}</small></div>
+                  <div className="listing-sub">{item.city}{item.suburb ? `, ${item.suburb}` : ""}</div>
                 </div>
               </a>
             ))}
