@@ -6,6 +6,7 @@ import "./styles.css";
 import "./extras.css";
 import "./inbox-live.css";
 import "./shein.css";
+import "./listing-mobile.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Application root is missing.");
