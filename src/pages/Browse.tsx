@@ -70,32 +70,28 @@ export function Browse({ initialCategory = "", initialQuery = "" }: Props) {
   const hasFilters = Boolean(q || category || size || colour || city || maxPrice);
 
   return (
-    <div className="wrap">
-      <div className="page-head">
-        <span className="eyebrow">The wardrobe</span>
-        <h1 className="display">Browse rentals</h1>
-      </div>
-
-      <div className="browse-bar">
-        <input className="input search-input" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search title, brand, colour, town..." aria-label="Search listings" />
-        <select className="select" value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort">
-          <option value="featured">Featured first</option>
-          <option value="newest">Newest</option>
-          <option value="price_low">Price: low to high</option>
-          <option value="price_high">Price: high to low</option>
-        </select>
-        <button className="btn btn-ghost" onClick={() => setShowFilters((value) => !value)}><SlidersHorizontal size={16} /> Filters</button>
-      </div>
-
-      <div className="chips category-chips">
-        <button className={category === "" ? "chip active" : "chip"} onClick={() => setCategory("")}>All</button>
-        {(meta?.categories || []).map((name) => (
-          <button key={name} className={category === name ? "chip active" : "chip"} onClick={() => setCategory(name)}>{name}</button>
-        ))}
+    <div className="wrap sc-browse">
+      <div className="sc-top">
+        <div className="browse-bar">
+          <input className="input search-input" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search title, brand, colour, town..." aria-label="Search listings" />
+          <select className="select" value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort">
+            <option value="featured">Featured first</option>
+            <option value="newest">Newest</option>
+            <option value="price_low">Price: low to high</option>
+            <option value="price_high">Price: high to low</option>
+          </select>
+          <button className="btn btn-ghost" onClick={() => setShowFilters((value) => !value)}><SlidersHorizontal size={16} /> Filters</button>
+        </div>
+        <div className="sc-cats" role="tablist" aria-label="Categories">
+          <button role="tab" aria-selected={category === ""} className={category === "" ? "sc-cat active" : "sc-cat"} onClick={() => setCategory("")}>All</button>
+          {(meta?.categories || []).map((name) => (
+            <button role="tab" aria-selected={category === name} key={name} className={category === name ? "sc-cat active" : "sc-cat"} onClick={() => setCategory(name)}>{name}</button>
+          ))}
+        </div>
       </div>
 
       {showFilters && meta && (
-        <div className="filters">
+        <div className="filters" style={{ marginTop: 12 }}>
           <label className="field">
             <span className="label">Size</span>
             <select className="select" value={size} onChange={(event) => setSize(event.target.value)}>
@@ -125,6 +121,13 @@ export function Browse({ initialCategory = "", initialQuery = "" }: Props) {
         </div>
       )}
 
+      <div className="sc-feed-head sc-results-head">
+        <h2>{category || (q.trim() ? `“${q.trim()}”` : "Browse rentals")}</h2>
+        {!loading && !error && (
+          <span className="small muted result-count" style={{ margin: 0 }}>{listings.length} item{listings.length === 1 ? "" : "s"}{category || q.trim() ? "" : " to rent"}</span>
+        )}
+      </div>
+
       {loading ? <Spinner /> : error ? (
         <Empty title="Could not load listings" text={error}><button className="btn btn-dark" onClick={() => void search()}>Try again</button></Empty>
       ) : listings.length === 0 ? (
@@ -132,12 +135,9 @@ export function Browse({ initialCategory = "", initialQuery = "" }: Props) {
           {hasFilters && <button className="btn btn-dark" onClick={reset}>Clear filters</button>}
         </Empty>
       ) : (
-        <>
-          <p className="small muted result-count">{listings.length} item{listings.length === 1 ? "" : "s"} to rent</p>
-          <div className="grid">
-            {listings.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
-          </div>
-        </>
+        <div className="grid">
+          {listings.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
+        </div>
       )}
     </div>
   );

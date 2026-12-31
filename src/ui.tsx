@@ -55,6 +55,7 @@ export function ListingCard({ listing, onChanged }: { listing: Listing; onChange
   const { account, openAuth } = useAuth();
   const [wished, setWished] = useState(listing.wishlisted);
   const [busy, setBusy] = useState(false);
+  const isSale = listing.listing_type === "sale";
 
   async function toggleWish(event: React.MouseEvent) {
     event.preventDefault();
@@ -77,29 +78,34 @@ export function ListingCard({ listing, onChanged }: { listing: Listing; onChange
   }
 
   return (
-    <a className="listing-card" href={`#/listing/${listing.id}`}>
+    <a className="listing-card sc-card" href={`#/listing/${listing.id}`}>
       <div className="listing-photo">
         {listing.photos[0] ? (
           <img src={photoUrl(listing.photos[0])} alt={listing.title} loading="lazy" />
         ) : (
           <div className="photo-fallback">No photo yet</div>
         )}
-        <span className="price-tag">{money(listing.price_per_day)}<small>{listing.listing_type === "sale" ? " · for sale" : "/day"}</small></span>
-        {listing.listing_type === "sale" && <span className="badge-sale">For sale</span>}
+        {listing.featured && <span className="badge-feature">Featured</span>}
+        {isSale && <span className="badge-sale">For sale</span>}
         <button className={wished ? "heart on" : "heart"} onClick={toggleWish} aria-label="Save to wishlist" disabled={busy}>
           <Heart size={17} fill={wished ? "currentColor" : "none"} />
         </button>
-        {listing.featured && <span className="badge-feature">Featured</span>}
       </div>
       <div className="listing-meta">
+        {(listing.category || listing.size) && (
+          <div className="sc-tags">
+            {listing.size && <span className="sc-tag">Size {listing.size}</span>}
+            {listing.category && <span className={isSale ? "sc-tag sale" : "sc-tag"}>{listing.category}</span>}
+          </div>
+        )}
         <div className="listing-title">{listing.title}</div>
+        <div className="sc-price">{money(listing.price_per_day)}<small>{isSale ? " · for sale" : "/day"}</small></div>
         <div className="listing-sub">
-          {listing.size ? `Size ${listing.size} · ` : ""}
           {listing.city}{listing.suburb ? `, ${listing.suburb}` : ""}
         </div>
         <div className="listing-owner">
           {listing.owner.name}
-          {listing.owner.verified && <span className="verified"> · Verified</span>}
+          {listing.owner.verified && <span className="verified"> ✓ Verified</span>}
         </div>
       </div>
     </a>
