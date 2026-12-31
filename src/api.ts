@@ -1,3 +1,5 @@
+import type { Listing } from "./types";
+
 const productionApiUrl = "https://zimshop-ai.onrender.com";
 
 export const apiBase = (
@@ -43,6 +45,26 @@ function freshPath(path: string): boolean {
 
 export function clearApiCache(): void {
   GET_CACHE.clear();
+}
+
+/* Every listing we have already seen, by id. List cards and opened pages fill
+   this, so the next open shows the item at once and refreshes in the back. */
+const LISTING_CACHE = new Map<string, Listing>();
+
+export function rememberListing(listing: Listing): void {
+  if (listing && listing.id) LISTING_CACHE.set(listing.id, listing);
+}
+
+export function peekListing(id: string): Listing | null {
+  if (!id) return null;
+  const remembered = LISTING_CACHE.get(id);
+  if (remembered) return remembered;
+  const cached = peekCache<{ listing: Listing }>(`/api/listings/${id}`);
+  if (cached && cached.listing) {
+    LISTING_CACHE.set(id, cached.listing);
+    return cached.listing;
+  }
+  return null;
 }
 
 /** Read a cached GET response without waiting for the network. */
@@ -96,7 +118,22 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     }
     throw new Error("Something went wrong. Please try again.");
   }
-  if (cacheable) GET_CACHE.set(path, { at: Date.now(), data });
+  if (cacheable) {
+    GET_CACHE.set(path, { at: Date.now(), data });
+    if (data && typeof data === "object") {
+      const bag = data as { listings?: unknown; listing?: unknown };
+      if (Array.isArray(bag.listings)) {
+        for (const item of bag.listings) {
+          if (item && typeof item === "object" && "id" in item && "owner" in item && "photos" in item) {
+            rememberListing(item as Listing);
+          }
+        }
+      }
+      if (bag.listing && typeof bag.listing === "object" && "id" in bag.listing && "owner" in bag.listing) {
+        rememberListing(bag.listing as Listing);
+      }
+    }
+  }
   return data as T;
 }
 

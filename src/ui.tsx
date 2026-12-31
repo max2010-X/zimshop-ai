@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Heart } from "lucide-react";
-import { api, photoUrl } from "./api";
+import { api, peekCache, photoUrl, rememberListing } from "./api";
 import { useAuth } from "./auth";
 import type { Listing } from "./types";
 
@@ -56,6 +56,29 @@ export function ListingCard({ listing, onChanged }: { listing: Listing; onChange
   const [wished, setWished] = useState(listing.wishlisted);
   const [busy, setBusy] = useState(false);
   const isSale = listing.listing_type === "sale";
+  const hoverTimer = useRef<number | null>(null);
+
+  // Warm the listing page before the tap lands, so the item opens with no wait.
+  function prefetch() {
+    rememberListing(listing);
+    const path = `/api/listings/${listing.id}`;
+    if (peekCache(path)) return;
+    void api(path).catch(() => undefined);
+  }
+  function hoverStart() {
+    rememberListing(listing);
+    if (hoverTimer.current) return;
+    hoverTimer.current = window.setTimeout(() => {
+      hoverTimer.current = null;
+      prefetch();
+    }, 120);
+  }
+  function hoverEnd() {
+    if (hoverTimer.current) {
+      window.clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+  }
 
   async function toggleWish(event: React.MouseEvent) {
     event.preventDefault();
@@ -78,7 +101,7 @@ export function ListingCard({ listing, onChanged }: { listing: Listing; onChange
   }
 
   return (
-    <a className="listing-card sc-card" href={`#/listing/${listing.id}`}>
+    <a className="listing-card sc-card" href={`#/listing/${listing.id}`} onPointerDown={prefetch} onMouseEnter={hoverStart} onMouseLeave={hoverEnd}>
       <div className="listing-photo">
         {listing.photos[0] ? (
           <img src={photoUrl(listing.photos[0])} alt={listing.title} loading="lazy" />
