@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Calendar, Heart, MapPin, MessageCircle, Phone, Share2, ShieldCheck, Truck } from "lucide-react";
-import { api, photoUrl } from "../api";
+import { api, peekCache, peekListing, photoUrl } from "../api";
 import { useAuth } from "../auth";
 import { shareItemWithPicture, telLink, waLink } from "../wa";
 import { Empty, ListingCard, Spinner, Stars, money } from "../ui";
@@ -40,22 +40,29 @@ type QueueInfo = { waiting: number; my_position: number | null; is_owner: boolea
 
 export function ListingPage({ id }: { id: string }) {
   const { account, openAuth } = useAuth();
-  const [listing, setListing] = useState<Listing | null>(null);
-  const [meta, setMeta] = useState<Meta | null>(null);
-  const [related, setRelated] = useState<Listing[]>([]);
-  const [availability, setAvailability] = useState<Availability | null>(null);
+  const [listing, setListing] = useState<Listing | null>(() => peekListing(id));
+  const [meta, setMeta] = useState<Meta | null>(() => peekCache<Meta>("/api/meta"));
+  const [related, setRelated] = useState<Listing[]>(() => {
+    const first = peekListing(id);
+    if (!first) return [];
+    const cached = peekCache<{ listings: Listing[] }>(`/api/listings?category=${encodeURIComponent(first.category)}&limit=10`);
+    return cached ? cached.listings.filter((item) => item.id !== first.id).slice(0, 4) : [];
+  });
+  const [availability, setAvailability] = useState<Availability | null>(() =>
+    peekCache<{ availability: Availability }>(`/api/listings/${id}/availability?days=42`)?.availability ?? null,
+  );
   const [queueInfo, setQueueInfo] = useState<QueueInfo | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !peekListing(id));
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [photoIndex, setPhotoIndex] = useState(0);
-  const [wished, setWished] = useState(false);
-  const [following, setFollowing] = useState(false);
+  const [wished, setWished] = useState(() => peekListing(id)?.wishlisted ?? false);
+  const [following, setFollowing] = useState(() => peekListing(id)?.following ?? false);
   const [start, setStart] = useState(() => addDays(new Date(), 1));
   const [end, setEnd] = useState(() => addDays(new Date(), 2));
   const [datesTouched, setDatesTouched] = useState(false);
   const [datesChecked, setDatesChecked] = useState(false);
-  const [delivery, setDelivery] = useState("collection");
+  const [delivery, setDelivery] = useState(() => (peekListing(id)?.delivery === "postal" ? "postal" : "collection"));
   const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -66,7 +73,7 @@ export function ListingPage({ id }: { id: string }) {
   const [termsAccepted, setTermsAccepted] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!peekListing(id)) setLoading(true);
     setError("");
     try {
       const [data, metaRes] = await Promise.all([
@@ -79,7 +86,7 @@ export function ListingPage({ id }: { id: string }) {
       setDelivery(data.listing.delivery === "postal" ? "postal" : "collection");
       if (metaRes) setMeta(metaRes);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load that item.");
+      if (!peekListing(id)) setError(err instanceof Error ? err.message : "Could not load that item.");
     } finally {
       setLoading(false);
     }
@@ -284,7 +291,7 @@ export function ListingPage({ id }: { id: string }) {
         <div className="gallery">
           <div className="gallery-main">
             {photos[photoIndex] ? (
-              <img src={photoUrl(photos[photoIndex])} alt={listing.title} />
+              <img src={photoUrl(photos[photoIndex])} alt={listing.title} fetchPriority="high" decoding="async" />
             ) : (
               <div className="photo-fallback">No photo yet</div>
             )}
