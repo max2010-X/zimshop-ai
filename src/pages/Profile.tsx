@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { LogOut, MapPin, Package, Pencil, Plus, Upload, X } from "lucide-react";
+import {
+  ChevronRight, Heart, LayoutDashboard, LogOut, MessageCircle, Package, Pencil, Plus, Upload, User as UserIcon, Users, X,
+} from "lucide-react";
 import { api, photoUrl, uploadPhoto } from "../api";
 import { useAuth } from "../auth";
 import { Empty, ListingCard, Spinner, money } from "../ui";
@@ -136,13 +138,34 @@ export function Profile() {
 
   if (!account) {
     return (
-      <div className="wrap signin-page">
-        <Empty title="Join ZimShop AI" text="One free account to rent outfits and to lend your own clothes. Sign in with your email or phone number, or use Google.">
-          <div className="row center">
-            <button className="btn btn-dark" onClick={() => openAuth("register")}>Create account</button>
-            <button className="btn btn-ghost" onClick={() => openAuth("login")}>Sign in</button>
+      <div className="wrap me-page">
+        <section className="me-signin">
+          <span className="me-signin-icon"><UserIcon size={26} /></span>
+          <div className="me-signin-text">
+            <button type="button" className="me-signin-title" onClick={() => openAuth("login")}>Sign In / Register <ChevronRight size={20} /></button>
+            <p className="small muted">One free account to rent outfits and lend your own clothes.</p>
           </div>
-        </Empty>
+          <button type="button" className="btn btn-dark btn-sm" onClick={() => openAuth("login")}>Sign in</button>
+        </section>
+
+        <section className="me-services" aria-label="Services">
+          <a className="me-tile" href="#/browse"><Package size={22} /><span>Browse<br />rentals</span></a>
+          <a className="me-tile" href="#/discover"><Heart size={22} /><span>Discover<br />looks</span></a>
+          <a className="me-tile" href="#/studio"><Plus size={22} /><span>Sell &amp;<br />lend</span></a>
+          <a className="me-tile" href="#/ai"><MessageCircle size={22} /><span>Coral<br />AI</span></a>
+        </section>
+
+        <section className="li-card li-panel">
+          <div className="me-empty-note">
+            <Heart size={30} />
+            <b>Your saved items will show here</b>
+            <p>Sign in or create a free account to save outfits, list your clothes and send rental requests.</p>
+            <div className="row center" style={{ marginTop: 4 }}>
+              <button type="button" className="btn btn-dark" onClick={() => openAuth("register")}>Create account</button>
+              <button type="button" className="btn btn-ghost" onClick={() => openAuth("login")}>Sign in</button>
+            </div>
+          </div>
+        </section>
       </div>
     );
   }
@@ -152,66 +175,57 @@ export function Profile() {
   const liveCount = myListings.filter((item) => item.is_active).length;
 
   return (
-    <div className="wrap profile-page li-profile">
-      <section className="li-card li-head-card">
-        <div className="li-head-body">
-          <div className="li-avatar-wrap">
-            {avatarUrl
-              ? <img className="li-avatar" src={photoUrl(avatarUrl)} alt="" />
-              : <span className="li-avatar li-avatar-letter">{account.name.slice(0, 1).toUpperCase()}</span>}
-            <button type="button" className="li-avatar-edit" onClick={openEdit} aria-label="Edit profile photo" title="Edit profile"><Pencil size={15} /></button>
-          </div>
-
-          <div className="li-head-row">
-            <div className="li-ident">
-              <h1 className="li-name">{account.name}</h1>
-              <p className="li-headline">{kindLabel} · {location}</p>
-              <p className="li-loc">
-                <MapPin size={14} /> {location}
-                <span className="li-dot">·</span>
-                <a className="li-link" href={`#/owner/${account.key}`}>View public page</a>
-              </p>
-            </div>
-            <div className="li-actions">
-              <button type="button" className="li-btn li-btn-primary" onClick={openEdit}><Pencil size={15} /> Edit profile</button>
-              <a className="li-btn li-btn-outline" href="#/studio"><Package size={15} /> Open listings</a>
-              <button type="button" className="li-btn li-btn-neutral" onClick={signOut}><LogOut size={15} /> Sign out</button>
-            </div>
-          </div>
-
-          {account.standing && account.standing.status !== "active" && (
-            <p className="error">Account status: {account.standing.status}. {account.standing.reason}</p>
-          )}
-
-          {message && !editOpen && <p className="li-saved-note" role="status">{message}</p>}
+    <div className="wrap profile-page me-page">
+      <section className="me-head">
+        <span className="me-avatar">
+          {avatarUrl
+            ? <img className="me-avatar" src={photoUrl(avatarUrl)} alt="" style={{ width: "100%", height: "100%" }} />
+            : account.name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="me-head-info">
+          <h1 className="me-name">{account.name}</h1>
+          <p className="me-sub">{kindLabel} · {location}</p>
+          <a className="me-public-link" href={`#/owner/${account.key}`}>View public page <ChevronRight size={14} /></a>
         </div>
-
-        <div className="li-stats">
-          <button type="button" className="li-stat" onClick={() => setTab("listings")}><b>{myListings.length}</b> Listings</button>
-          <button type="button" className="li-stat" onClick={() => setTab("saved")}><b>{wishlist.length}</b> Saved</button>
-          <button type="button" className="li-stat" onClick={() => setTab("following")}><b>{following.length}</b> Following</button>
-        </div>
-
-        <nav className="li-tabs" role="tablist" aria-label="Profile sections">
-          {([
-            ["listings", `Listings (${myListings.length})`],
-            ["about", "About"],
-            ["saved", `Saved (${wishlist.length})`],
-            ["following", `Following (${following.length})`],
-          ] as [Tab, string][]).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={tab === value}
-              className={tab === value ? "li-tab active" : "li-tab"}
-              onClick={() => setTab(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+        <button type="button" className="me-edit-arrow" onClick={openEdit} aria-label="Edit profile"><Pencil size={17} /></button>
       </section>
+
+      {account.standing && account.standing.status !== "active" && (
+        <p className="error">Account status: {account.standing.status}. {account.standing.reason}</p>
+      )}
+
+      {message && !editOpen && <p className="me-note" role="status">{message}</p>}
+
+      <section className="me-services" aria-label="My services">
+        <button type="button" className="me-tile" onClick={() => setTab("listings")}><Package size={22} /><b>{myListings.length}</b><span>Listings</span></button>
+        <button type="button" className="me-tile" onClick={() => setTab("saved")}><Heart size={22} /><b>{wishlist.length}</b><span>Saved</span></button>
+        <button type="button" className="me-tile" onClick={() => setTab("following")}><Users size={22} /><b>{following.length}</b><span>Following</span></button>
+        <a className="me-tile" href="#/dashboard"><LayoutDashboard size={22} /><span>Dashboard</span></a>
+        <a className="me-tile" href="#/studio"><Plus size={22} /><span>Sell</span></a>
+        <a className="me-tile" href="#/inbox"><MessageCircle size={22} /><span>Inbox</span></a>
+        <button type="button" className="me-tile" onClick={openEdit}><Pencil size={22} /><span>Edit profile</span></button>
+        <button type="button" className="me-tile" onClick={signOut}><LogOut size={22} /><span>Sign out</span></button>
+      </section>
+
+      <nav className="me-tabs" role="tablist" aria-label="Profile sections">
+        {([
+          ["listings", `Listings (${myListings.length})`],
+          ["saved", `Saved (${wishlist.length})`],
+          ["following", `Following (${following.length})`],
+          ["about", "About"],
+        ] as [Tab, string][]).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            className={tab === value ? "me-tab active" : "me-tab"}
+            onClick={() => setTab(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
 
       {tab === "listings" && (
         <section className="li-card li-panel">
@@ -232,20 +246,23 @@ export function Profile() {
           ) : (
             <div className="grid">
               {myListings.map((listing) => (
-                <a className="listing-card" key={listing.id} href={`#/listing/${listing.id}`}>
+                <a className="listing-card sc-card" key={listing.id} href={`#/listing/${listing.id}`}>
                   <div className="listing-photo">
                     {listing.photos[0] ? (
                       <img src={photoUrl(listing.photos[0])} alt={listing.title} loading="lazy" />
                     ) : (
                       <div className="photo-fallback">No photo yet</div>
                     )}
-                    <span className="price-tag">{money(listing.price_per_day)}<small>{listing.listing_type === "sale" ? " · for sale" : "/day"}</small></span>
                     {!listing.is_active && <span className="li-hidden-badge">Hidden</span>}
                   </div>
                   <div className="listing-meta">
+                    <div className="sc-tags">
+                      {listing.size && <span className="sc-tag">Size {listing.size}</span>}
+                      <span className={listing.listing_type === "sale" ? "sc-tag sale" : "sc-tag"}>{listing.category}</span>
+                    </div>
                     <div className="listing-title">{listing.title}</div>
-                    <div className="listing-sub">{listing.category}{listing.size ? ` · Size ${listing.size}` : ""}</div>
-                    <div className="listing-owner">{listing.city}{listing.suburb ? `, ${listing.suburb}` : ""}</div>
+                    <div className="sc-price">{money(listing.price_per_day)}<small>{listing.listing_type === "sale" ? " · for sale" : "/day"}</small></div>
+                    <div className="listing-sub">{listing.city}{listing.suburb ? `, ${listing.suburb}` : ""}</div>
                   </div>
                 </a>
               ))}
@@ -336,7 +353,7 @@ export function Profile() {
         </section>
       )}
 
-      <p className="tiny muted center">Your ZimShop AI account is free. Rental requests are sent from the item page. ZimShop AI does not take online payments: agree rent and deposit directly with the owner and never send money before you are sure.</p>
+      <p className="tiny muted center me-tip">Your ZimShop AI account is free. Rental requests are sent from the item page. ZimShop AI does not take online payments: agree rent and deposit directly with the owner and never send money before you are sure.</p>
 
       {editOpen && (
         <div className="modal-backdrop li-edit-backdrop" onClick={closeEdit}>
@@ -344,7 +361,7 @@ export function Profile() {
             <div className="li-edit-head">
               <div>
                 <h2 className="display">Edit profile</h2>
-                <p className="small muted">Update your photo, details and interests.</p>
+                <p className="small muted">{location} · {account.phone}</p>
               </div>
               <button type="button" className="icon-btn li-edit-close" onClick={closeEdit} aria-label="Close"><X size={18} /></button>
             </div>
