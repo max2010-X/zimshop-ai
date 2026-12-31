@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Search, Sparkles } from "lucide-react";
-import { api, peekCache } from "../api";
-import { Empty, ListingCard, Spinner } from "../ui";
+import { ArrowRight, ChevronRight, Search, Truck } from "lucide-react";
+import { api, peekCache, photoUrl } from "../api";
+import { Empty, ListingCard, Spinner, money } from "../ui";
 import type { Listing, Meta } from "../types";
 
 const HOME_LISTINGS = "/api/listings?limit=60&sort=featured";
@@ -45,94 +45,107 @@ export function Home() {
     };
   }, []);
 
-  const featured = useMemo(() => {
+  const feed = useMemo(() => {
     const picks = listings.filter((item) => item.featured);
-    return (picks.length ? picks : listings).slice(0, 8);
+    const rest = listings.filter((item) => !item.featured);
+    return [...picks, ...rest];
   }, [listings]);
+  const trendPicks = useMemo(() => feed.slice(0, 2), [feed]);
+  const salePicks = useMemo(() => feed.slice(2, 4), [feed]);
   const cities = useMemo(() => Array.from(new Set(listings.map((item) => item.city))).slice(0, 6), [listings]);
-  const near = useMemo(() => (city === "All" ? listings : listings.filter((item) => item.city === city)), [city, listings]);
+  const near = useMemo(() => (city === "All" ? feed : feed.filter((item) => item.city === city)), [city, feed]);
 
   return (
-    <div className="home">
-      <section className="hero-wrap">
-        <div className="wrap hero-inner">
-          <div className="hero-copy">
-            <span className="eyebrow"><Sparkles size={14} /> Clothing rental in Zimbabwe</span>
-            <h1 className="display hero-title">Rent the look.<br /><em>Return the love.</em></h1>
-            <p className="hero-sub">
-              Dresses, suits, traditional wear, shoes and bags from boutiques and people near you.
-              Pick your dates, send a rental request, and the owner approves it. Wear it for the day, then send it back.
-              Or lend your own wardrobe and earn in USD.
-            </p>
-            <div className="hero-cta">
-              <a className="btn btn-dark" href="#/discover">Find your rotation <ArrowRight size={17} /></a>
-              <a className="btn btn-ghost" href="#/studio">Lend your clothes</a>
-            </div>
-            <form className="hero-search" onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              const q = String(form.get("q") || "").trim();
-              window.location.hash = `browse${q ? `?q=${encodeURIComponent(q)}` : ""}`;
-            }}>
-              <Search size={18} />
-              <input name="q" placeholder="Search dresses, suits, sizes, towns..." aria-label="Search clothing" />
-              <button className="btn btn-accent btn-sm">Search</button>
-            </form>
-            <p className="tiny">Try the <a href="#/search">AI search</a>: “red dress under $15 a day in Avondale this weekend”.</p>
-          </div>
-        </div>
-      </section>
-
-      {meta && (
-        <section className="wrap category-strip" aria-label="Categories">
-          {meta.categories.map((category) => (
-            <a key={category} className="chip" href={`#/browse?category=${encodeURIComponent(category)}`}>{category}</a>
-          ))}
-        </section>
-      )}
-
-      <section className="wrap section">
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">Handpicked</span>
-            <h2 className="display">Trending now</h2>
-          </div>
-          <a className="link-more" href="#/browse">See all <ArrowRight size={15} /></a>
-        </div>
-        {loading ? <Spinner /> : featured.length > 0 ? (
-          <div className="rail">
-            {featured.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
-          </div>
-        ) : (
-          <Empty title="No outfits yet" text="When lenders post their first pieces, they will show here.">
-            <a className="btn btn-dark" href="#/studio">List the first item</a>
-          </Empty>
+    <div className="home sc-home">
+      <section className="wrap sc-top">
+        <form className="sc-search" role="search" onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const q = String(form.get("q") || "").trim();
+          window.location.hash = `browse${q ? `?q=${encodeURIComponent(q)}` : ""}`;
+        }}>
+          <Search size={18} />
+          <input name="q" placeholder="Search dresses, suits, sizes, towns..." aria-label="Search clothing" />
+          <button type="submit" aria-label="Search"><Search size={18} /></button>
+        </form>
+        {meta && meta.categories.length > 0 && (
+          <nav className="sc-cats" aria-label="Categories">
+            <a className="sc-cat active" href="#/browse">All</a>
+            {meta.categories.map((category) => (
+              <a key={category} className="sc-cat" href={`#/browse?category=${encodeURIComponent(category)}`}>{category}</a>
+            ))}
+          </nav>
         )}
       </section>
 
-      {listings.length > 0 && (
-        <section className="wrap section">
-          <div className="section-head">
-            <div>
-              <span className="eyebrow">Near you</span>
-              <h2 className="display">Rentals near me</h2>
-            </div>
-            <div className="chips">
-              <button className={city === "All" ? "chip active" : "chip"} onClick={() => setCity("All")}>All towns</button>
-              {cities.map((name) => (
-                <button key={name} className={city === name ? "chip active" : "chip"} onClick={() => setCity(name)}>{name}</button>
-              ))}
-            </div>
+      <div className="sc-strip">
+        <div className="sc-strip-inner">
+          <Truck size={15} />
+          <b>Free to join</b>
+          <span>Rent the look in Zimbabwe, or list your own clothes for free.</span>
+        </div>
+      </div>
+
+      <section className="wrap sc-topics" aria-label="Highlights">
+        <a className="sc-topic" href="#/discover">
+          <div className="sc-topic-head"><span className="sc-topic-title">Trending <em>now</em></span><ChevronRight size={17} /></div>
+          <div className="sc-topic-imgs">
+            {trendPicks.length > 0 ? trendPicks.map((item) => (
+              <div className="sc-topic-img" key={item.id}>
+                {item.photos[0] ? <img src={photoUrl(item.photos[0])} alt="" loading="lazy" /> : <div className="photo-fallback">No photo</div>}
+              </div>
+            )) : <><div className="sc-topic-img" /><div className="sc-topic-img" /></>}
           </div>
-          {near.length > 0 ? (
-            <div className="grid">
-              {near.slice(0, 8).map((listing) => <ListingCard key={listing.id} listing={listing} />)}
-            </div>
-          ) : (
-            <Empty title={`Nothing in ${city} yet`} text="Try another town, or list an item in your area." />
-          )}
-        </section>
-      )}
+          <div className="sc-topic-foot">
+            <b>{trendPicks[0] ? money(trendPicks[0].price_per_day) : "New"}</b>
+            <span>{trendPicks[0] ? "Handpicked looks" : "Be the first to list"}</span>
+          </div>
+        </a>
+        <a className="sc-topic" href="#/studio">
+          <div className="sc-topic-head"><span className="sc-topic-title">Sell & <em>lend</em></span><ChevronRight size={17} /></div>
+          <div className="sc-topic-imgs">
+            {salePicks.length > 0 ? salePicks.map((item) => (
+              <div className="sc-topic-img" key={item.id}>
+                {item.photos[0] ? <img src={photoUrl(item.photos[0])} alt="" loading="lazy" /> : <div className="photo-fallback">No photo</div>}
+              </div>
+            )) : <><div className="sc-topic-img" /><div className="sc-topic-img" /></>}
+          </div>
+          <div className="sc-topic-foot">
+            <b>Earn USD</b>
+            <span>List in under 2 minutes</span>
+          </div>
+        </a>
+      </section>
+
+      <section className="wrap sc-feed">
+        <div className="sc-feed-head">
+          <h2>Just for You</h2>
+          {listings.length > 0 && <span className="small muted">{listings.length} item{listings.length === 1 ? "" : "s"}</span>}
+        </div>
+        {loading ? <Spinner /> : feed.length === 0 ? (
+          <Empty title="No outfits yet" text="When lenders post their first pieces, they will show here.">
+            <a className="btn btn-dark" href="#/studio">List the first item</a>
+          </Empty>
+        ) : (
+          <>
+            {cities.length > 0 && (
+              <div className="sc-city-row" aria-label="Filter by town">
+                <button className={city === "All" ? "chip active" : "chip"} onClick={() => setCity("All")}>All towns</button>
+                {cities.map((name) => (
+                  <button key={name} className={city === name ? "chip active" : "chip"} onClick={() => setCity(name)}>{name}</button>
+                ))}
+              </div>
+            )}
+            {near.length > 0 ? (
+              <div className="grid">
+                {near.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
+              </div>
+            ) : (
+              <Empty title={`Nothing in ${city} yet`} text="Try another town, or list an item in your area." />
+            )}
+          </>
+        )}
+      </section>
 
       <section className="wrap section">
         <div className="section-head">
@@ -140,6 +153,7 @@ export function Home() {
             <span className="eyebrow">Simple and safe</span>
             <h2 className="display">How renting works</h2>
           </div>
+          <a className="link-more" href="#/browse">See all <ArrowRight size={15} /></a>
         </div>
         <div className="steps">
           {STEPS.map((step) => (

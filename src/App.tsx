@@ -119,21 +119,38 @@ export default function App() {
   const tab = path === "" ? "home" : parts[0];
 
   return (
-    <div className="app">
+    <div className={account ? "app" : "app has-guest-bar"}>
       <header className="topbar">
         <div className="topbar-inner">
+          <div className="top-left">
+            <a className="icon-btn" href="#/dashboard" aria-label="Dashboard"><LayoutDashboard size={20} /></a>
+            <a className="icon-btn has-badge" href="#/inbox" aria-label="Messages">
+              <Bell size={20} />
+              {bellBadge > 0 && <span className="badge-count">{bellBadge > 99 ? "99+" : bellBadge}</span>}
+            </a>
+          </div>
           <a href="#/" className="brand-mark"><img className="brand-logo" src="/favicon-192.png" alt="" />ZimShop <em>AI</em><span className="brand-tag">rental</span></a>
           <nav className="nav-links" aria-label="Main">
-            <a href="#/discover">Discover</a>
-            <a href="#/browse">Browse</a>
-            <a href="#/studio">Studio</a>
-            <a href="#/dashboard">Dashboard</a>
-            <a href="#/ai" className="nav-ai"><img className="nav-ai-logo" src="/favicon-192.png" alt="" />Coral AI</a>
+            <a href="#/discover" className={tab === "discover" ? "active" : ""}>Discover</a>
+            <a href="#/browse" className={tab === "browse" ? "active" : ""}>Browse</a>
+            <a href="#/studio" className={tab === "studio" ? "active" : ""}>Studio</a>
+            <a href="#/dashboard" className={tab === "dashboard" ? "active" : ""}>Dashboard</a>
+            <a href="#/ai" className={tab === "ai" ? "nav-ai active" : "nav-ai"}><img className="nav-ai-logo" src="/favicon-192.png" alt="" />Coral AI</a>
           </nav>
+          <form className="top-search" role="search" onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const q = String(form.get("q") || "").trim();
+            window.location.hash = `browse${q ? `?q=${encodeURIComponent(q)}` : ""}`;
+          }}>
+            <Search size={17} />
+            <input name="q" placeholder="Search dresses, suits, towns..." aria-label="Search clothing" />
+            <button type="submit" aria-label="Search"><Search size={16} /></button>
+          </form>
           <div className="top-actions">
-            <a className="icon-btn" href="#/search" aria-label="Search"><Search size={19} /></a>
-            <a className="icon-btn has-badge" href="#/dashboard" aria-label="Dashboard"><LayoutDashboard size={19} /></a>
-            <a className="icon-btn has-badge" href="#/inbox" aria-label="Messages">
+            <a className="icon-btn top-search-link" href="#/search" aria-label="Search"><Search size={20} /></a>
+            <a className="icon-btn desk-only" href="#/dashboard" aria-label="Dashboard"><LayoutDashboard size={19} /></a>
+            <a className="icon-btn desk-only has-badge" href="#/inbox" aria-label="Messages">
               <Bell size={19} />
               {bellBadge > 0 && <span className="badge-count">{bellBadge > 99 ? "99+" : bellBadge}</span>}
             </a>
@@ -144,7 +161,7 @@ export default function App() {
                 <UserIcon size={19} />
               )}
             </a>
-            {!account && <button className="btn btn-dark btn-sm" onClick={() => openAuth("register")}>Join free</button>}
+            {!account && <button className="btn btn-dark btn-sm join-btn" onClick={() => openAuth("register")}>Join free</button>}
           </div>
         </div>
       </header>
@@ -179,10 +196,17 @@ export default function App() {
         </footer>
       )}
 
+      {!account && tab !== "ai" && (
+        <div className="guest-bar">
+          <span>Sign in and enjoy more!</span>
+          <button type="button" onClick={() => openAuth("login")}>Sign in</button>
+        </div>
+      )}
+
       <nav className="bottom-nav" aria-label="Bottom">
         <a href="#/" aria-label="Home" className={tab === "home" ? "active" : ""}><HomeIcon size={21} /><span>Home</span></a>
         <a href="#/discover" aria-label="Discover" className={tab === "discover" ? "active" : ""}><Layers size={21} /><span>Discover</span></a>
-        <a href="#/ai" className={tab === "ai" ? "center active" : "center"} aria-label="Coral AI"><img className="bottom-ai-logo" src="/favicon-192.png" alt="" /><span>Coral</span></a>
+        <a href="#/ai" aria-label="Coral AI" className={tab === "ai" ? "center active" : "center"}><img className="bottom-ai-logo" src="/favicon-192.png" alt="" /><span>Coral</span></a>
         <a href="#/inbox" aria-label="Inbox" className={tab === "inbox" ? "has-badge active" : "has-badge"}>
           <MessageCircle size={21} /><span>Inbox</span>
           {bellBadge > 0 && <span className="badge-count">{bellBadge > 99 ? "99+" : bellBadge}</span>}
